@@ -1,0 +1,130 @@
+// Esquema do banco de dados do Sistema Clínica.
+// Toda tabela de dados de negócio carrega `clinicId`: é assim que o sistema
+// isola os dados de cada clínica e pode, no futuro, operar como SaaS.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Perfis de acesso (ver "Perfis de usuário e permissões" na proposta).
+enum Role {
+  OWNER        // Dono / administrador
+  MANAGER      // Gerente
+  RECEPTION    // Recepção
+  PROFESSIONAL // Profissional
+  FINANCE      // Financeiro
+}
+
+/// Uma clínica (inquilino). No futuro, cada assinante do SaaS é uma clínica.
+model Clinic {
+  id        String   @id @default(cuid())
+  name      String
+  legalName String?
+  cnpj      String?  @unique
+  website   String?
+  phone     String?
+  whatsapp  String?
+  email     String?
+  about     String?
+  logoUrl   String?
+
+  /// Etapa atual do assistente de setup (1 a 10). Nulo quando concluído.
+  setupStep        Int?      @default(1)
+  setupCompletedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  units       Unit[]
+  memberships Membership[]
+  auditLogs   AuditLog[]
+}
+
+/// Unidade física de uma clínica (a clínica pode ter uma ou várias).
+model Unit {
+  id       String  @id @default(cuid())
+  clinicId String
+  clinic   Clinic  @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  name     String
+  street   String?
+  number   String?
+  district String?
+  city     String?
+  state    String? @db.Char(2)
+  zipCode  String?
+  active   Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  businessHours BusinessHours[]
+
+  @@index([clinicId])
+}
+
+/// Horário de funcionamento de uma unidade por dia da semana (0 = domingo).
+model BusinessHours {
+  id       String @id @default(cuid())
+  clinicId String
+  unitId   String
+  unit     Unit   @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  weekday  Int    @db.SmallInt
+  /// Horários no formato "HH:MM".
+  opensAt  String
+  closesAt String
+
+  @@unique([unitId, weekday])
+  @@index([clinicId])
+}
+
+/// Pessoa que acessa o sistema. Pode pertencer a mais de uma clínica.
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  memberships Membership[]
+  auditLogs   AuditLog[]
+}
+
+/// Vínculo de um usuário com uma clínica, com o perfil de acesso nela.
+model Membership {
+  id       String  @id @default(cuid())
+  userId   String
+  user     User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clinicId String
+  clinic   Clinic  @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  role     Role
+  active   Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, clinicId])
+  @@index([clinicId])
+}
+
+/// Registro de auditoria (LGPD): quem fez o quê e quando.
+model AuditLog {
+  id         String   @id @default(cuid())
+  clinicId   String
+  clinic     Clinic   @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action     String
+  entity     String
+  entityId   String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([clinicId, createdAt])
+}
