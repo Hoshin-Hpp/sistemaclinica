@@ -32,6 +32,12 @@ model Clinic {
   email     String?
   about     String?
   logoUrl   String?
+  instagram String?
+  facebook  String?
+  /// Quando os dados foram importados do site (etapa 1 do setup).
+  siteImportedAt DateTime?
+  /// Serviços encontrados no site, sugeridos na etapa 5 do setup.
+  siteServices   String[]
 
   /// Etapa atual do assistente de setup (1 a 10). Nulo quando concluído.
   setupStep        Int?      @default(1)
@@ -43,6 +49,8 @@ model Clinic {
   units       Unit[]
   memberships Membership[]
   auditLogs   AuditLog[]
+  rooms       Room[]
+  equipment   Equipment[]
 }
 
 /// Unidade física de uma clínica (a clínica pode ter uma ou várias).
@@ -63,8 +71,70 @@ model Unit {
   updatedAt DateTime @updatedAt
 
   businessHours BusinessHours[]
+  closedDays    ClosedDay[]
+  rooms         Room[]
 
   @@index([clinicId])
+}
+
+/// Dia em que a unidade não abre (feriado, recesso).
+model ClosedDay {
+  id          String   @id @default(cuid())
+  clinicId    String
+  unitId      String
+  unit        Unit     @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  date        DateTime @db.Date
+  description String
+
+  @@unique([unitId, date])
+  @@index([clinicId])
+}
+
+/// Sala de atendimento.
+model Room {
+  id        String   @id @default(cuid())
+  clinicId  String
+  clinic    Clinic   @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  unitId    String
+  unit      Unit     @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  name      String
+  /// Metragem em m².
+  areaM2    Decimal? @db.Decimal(6, 2)
+  /// Quantos atendimentos simultâneos a sala comporta.
+  capacity  Int      @default(1)
+  tourUrl   String?
+  photoUrls String[]
+  notes     String?
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  equipment RoomEquipment[]
+
+  @@index([clinicId])
+}
+
+/// Equipamento da clínica (laser, maca, radiofrequência...).
+model Equipment {
+  id       String @id @default(cuid())
+  clinicId String
+  clinic   Clinic @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  name     String
+
+  rooms RoomEquipment[]
+
+  @@unique([clinicId, name])
+}
+
+/// Quantidade de cada equipamento em cada sala.
+model RoomEquipment {
+  roomId      String
+  room        Room      @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  equipmentId String
+  equipment   Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  quantity    Int       @default(1)
+
+  @@id([roomId, equipmentId])
 }
 
 /// Horário de funcionamento de uma unidade por dia da semana (0 = domingo).

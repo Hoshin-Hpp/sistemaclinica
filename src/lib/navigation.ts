@@ -9,7 +9,7 @@ const ITEMS: (NavItem & { permission?: Permission })[] = [
   { href: "/caixa", label: "Caixa", permission: "cash:operate", soon: true },
   { href: "/financeiro", label: "Financeiro", permission: "finance:view", soon: true },
   { href: "/equipe", label: "Equipe", permission: "team:view" },
-  { href: "/setup", label: "Setup da clínica", permission: "setup:manage", soon: true },
+  { href: "/setup", label: "Setup da clínica", permission: "setup:manage" },
 ];
 
 /** Itens de menu que o perfil pode ver. */

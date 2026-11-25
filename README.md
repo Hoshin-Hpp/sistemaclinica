@@ -5,7 +5,17 @@ compras, ponto, premiações, indicadores e integração com WhatsApp. Funciona 
 
 A proposta completa (escopo, requisitos e roadmap) fica com o responsável pelo projeto.
 
-## Situação atual: Fase 0 (fundação)
+## Situação atual
+
+### Fase 1 (em andamento): setup da clínica, etapas 1 a 3
+
+- Etapa 1: dados da clínica, com busca automática no site (dados estruturados, metatags, links e texto),
+  mostrando a origem de cada campo para revisão. Validação de CNPJ, CEP e UF.
+- Etapa 2: unidades, horário de funcionamento por dia (importado do site quando houver) e feriados.
+- Etapa 3: salas com metragem, atendimentos simultâneos, equipamentos com quantidade, fotos (links) e tour virtual.
+- A busca no site recusa endereços internos da rede (proteção contra SSRF), limita tempo, tamanho e redirecionamentos.
+
+### Fase 0 (concluída): fundação
 
 - Cadastro de nova clínica com o primeiro usuário como dono.
 - Login e logout com sessão em cookie seguro (JWT assinado, `httpOnly`).

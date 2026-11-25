@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Card } from "@/components/ui";
 import { requireMember } from "@/lib/dal";
 import { can } from "@/lib/permissions";
@@ -59,7 +60,12 @@ export default async function PainelPage(props: PageProps<"/painel">) {
               );
             })}
           </ol>
-          <p className="mt-4 text-xs text-ink-faint">As telas do setup chegam na fase 1.</p>
+          <Link
+            href="/setup"
+            className="mt-5 inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-brand-600 px-4 text-sm font-medium text-white hover:bg-brand-700 sm:w-auto"
+          >
+            {currentStep === 1 ? "Começar o setup" : "Continuar o setup"}
+          </Link>
         </Card>
       )}
     </div>
