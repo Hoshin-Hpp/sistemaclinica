@@ -41,7 +41,7 @@ export async function addMember(_state: FormState, formData: FormData): Promise<
   });
 
   revalidatePath("/equipe");
-  return { ok: true, message: existing ? `${name} já tinha conta e foi vinculada à clínica.` : `${name} foi cadastrada.` };
+  return { ok: true, message: existing ? `${name} já tinha conta. O acesso à clínica foi liberado.` : `Cadastro de ${name} concluído.` };
 }
 
 export async function setMemberActive(membershipId: string, active: boolean) {

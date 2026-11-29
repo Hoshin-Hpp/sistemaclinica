@@ -49,8 +49,10 @@ model Clinic {
   units       Unit[]
   memberships Membership[]
   auditLogs   AuditLog[]
-  rooms       Room[]
-  equipment   Equipment[]
+  rooms         Room[]
+  equipment     Equipment[]
+  professionals Professional[]
+  invites       Invite[]
 }
 
 /// Unidade física de uma clínica (a clínica pode ter uma ou várias).
@@ -73,6 +75,7 @@ model Unit {
   businessHours BusinessHours[]
   closedDays    ClosedDay[]
   rooms         Room[]
+  professionals Professional[]
 
   @@index([clinicId])
 }
@@ -176,6 +179,8 @@ model Membership {
   role     Role
   active   Boolean @default(true)
 
+  professional Professional?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -197,4 +202,86 @@ model AuditLog {
   createdAt  DateTime @default(now())
 
   @@index([clinicId, createdAt])
+}
+
+/// Profissional que atende clientes (esteticista, biomédica, dermatologista...).
+model Professional {
+  id           String      @id @default(cuid())
+  clinicId     String
+  clinic       Clinic      @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  /// Unidade onde atende normalmente.
+  unitId       String?
+  unit         Unit?       @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  /// Acesso ao sistema, criado quando o convite é aceito.
+  membershipId String?     @unique
+  membership   Membership? @relation(fields: [membershipId], references: [id], onDelete: SetNull)
+
+  name        String
+  email       String?
+  phone       String?
+  cpf         String?
+  birthDate   DateTime? @db.Date
+  /// Registro de classe, por exemplo "CRBM-SP 12345".
+  registry    String?
+  /// Resumo do perfil, mostrado ao cliente na hora de agendar.
+  bio         String?
+  specialties String[]
+  active      Boolean   @default(true)
+
+  /// Aceite do termo de uso da biometria facial para o ponto (LGPD).
+  faceConsentAt      DateTime?
+  faceConsentVersion String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  photo     ProfessionalPhoto?
+  schedules WorkSchedule[]
+  invites   Invite[]
+
+  @@unique([clinicId, email])
+  @@index([clinicId])
+}
+
+/// Foto do profissional (JPEG reduzido no navegador). Vai para o armazenamento de arquivos quando ele existir.
+model ProfessionalPhoto {
+  professionalId String       @id
+  professional   Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  mime           String
+  data           Bytes
+  updatedAt      DateTime     @updatedAt
+}
+
+/// Jornada semanal do profissional (0 = domingo), com intervalo de almoço.
+model WorkSchedule {
+  id             String       @id @default(cuid())
+  clinicId       String
+  professionalId String
+  professional   Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  weekday        Int          @db.SmallInt
+  /// Horários no formato "HH:MM".
+  startsAt       String
+  endsAt         String
+  lunchStart     String?
+  lunchEnd       String?
+
+  @@unique([professionalId, weekday])
+  @@index([clinicId])
+}
+
+/// Convite para o profissional criar o acesso e completar o perfil.
+model Invite {
+  id             String       @id @default(cuid())
+  clinicId       String
+  clinic         Clinic       @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  professionalId String
+  professional   Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  /// Só o hash do token fica no banco; o token vai no link.
+  tokenHash      String       @unique
+  expiresAt      DateTime
+  acceptedAt     DateTime?
+  createdById    String?
+  createdAt      DateTime     @default(now())
+
+  @@index([clinicId])
 }
