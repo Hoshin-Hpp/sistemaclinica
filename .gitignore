@@ -42,3 +42,6 @@ yarn-error.log*
 next-env.d.ts
 
 /src/generated/prisma
+
+# modelos faciais (copiados do node_modules no postinstall)
+/public/models/face/
