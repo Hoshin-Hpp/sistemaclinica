@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Alert, Button, Card } from "@/components/ui";
 import { db } from "@/lib/db";
@@ -29,7 +30,10 @@ export default async function SalasPage(props: PageProps<"/setup/salas">) {
       {params.erro === "sala" && <Alert>Cadastre pelo menos uma sala ativa para continuar.</Alert>}
       {params.ok && (
         <p role="status" className="rounded-lg border border-ok/30 bg-ok/10 px-4 py-3 text-sm text-ok">
-          Etapa de salas concluída. As próximas etapas (profissionais, serviços e as demais) chegam nas próximas entregas.
+          Etapa de salas concluída.{" "}
+          <Link href="/setup/profissionais" className="font-medium underline">
+            Seguir para profissionais
+          </Link>
         </p>
       )}
 

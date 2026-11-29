@@ -202,7 +202,7 @@ export async function saveRoom(roomId: string | null, _state: FormState, formDat
 
   await audit({ clinicId: me.clinic.id, userId: me.user.id, action: roomId ? "update" : "create", entity: "Room", entityId: saved.id });
   revalidatePath("/setup/salas");
-  return { ok: true, message: `${saved.name} foi salva.` };
+  return { ok: true, message: `Sala ${saved.name} salva.` };
 }
 
 export async function setRoomActive(roomId: string, active: boolean) {
@@ -217,5 +217,5 @@ export async function finishRooms() {
   if (!(await db.room.count({ where: { clinicId: me.clinic.id, active: true } }))) redirect("/setup/salas?erro=sala");
   await completeStep(me.clinic.id, 3);
   revalidatePath("/", "layout");
-  redirect("/setup/salas?ok=1");
+  redirect("/setup/profissionais");
 }

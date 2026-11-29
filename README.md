@@ -7,12 +7,15 @@ A proposta completa (escopo, requisitos e roadmap) fica com o responsável pelo 
 
 ## Situação atual
 
-### Fase 1 (em andamento): setup da clínica, etapas 1 a 3
+### Fase 1 (em andamento): setup da clínica, etapas 1 a 4
 
 - Etapa 1: dados da clínica, com busca automática no site (dados estruturados, metatags, links e texto),
   mostrando a origem de cada campo para revisão. Validação de CNPJ, CEP e UF.
 - Etapa 2: unidades, horário de funcionamento por dia (importado do site quando houver) e feriados.
 - Etapa 3: salas com metragem, atendimentos simultâneos, equipamentos com quantidade, fotos (links) e tour virtual.
+- Etapa 4: profissionais com foto (reduzida no navegador), especialidades, registro de classe, CPF validado e
+  jornada semanal com almoço. Convite por link (WhatsApp, e-mail ou copiar), válido por 7 dias e de uso único,
+  com aceite do termo de biometria facial (LGPD). A captura facial do ponto vem numa próxima entrega.
 - A busca no site recusa endereços internos da rede (proteção contra SSRF), limita tempo, tamanho e redirecionamentos.
 
 ### Fase 0 (concluída): fundação
