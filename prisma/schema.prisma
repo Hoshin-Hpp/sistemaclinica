@@ -53,6 +53,8 @@ model Clinic {
   equipment     Equipment[]
   professionals Professional[]
   invites       Invite[]
+  services      Service[]
+  packages      Package[]
 }
 
 /// Unidade física de uma clínica (a clínica pode ter uma ou várias).
@@ -113,6 +115,7 @@ model Room {
   updatedAt DateTime @updatedAt
 
   equipment RoomEquipment[]
+  services  ServiceRoom[]
 
   @@index([clinicId])
 }
@@ -124,7 +127,8 @@ model Equipment {
   clinic   Clinic @relation(fields: [clinicId], references: [id], onDelete: Cascade)
   name     String
 
-  rooms RoomEquipment[]
+  rooms    RoomEquipment[]
+  services ServiceEquipment[]
 
   @@unique([clinicId, name])
 }
@@ -238,6 +242,7 @@ model Professional {
   photo     ProfessionalPhoto?
   schedules WorkSchedule[]
   invites   Invite[]
+  services  ServiceProfessional[]
 
   @@unique([clinicId, email])
   @@index([clinicId])
@@ -284,4 +289,96 @@ model Invite {
   createdAt      DateTime     @default(now())
 
   @@index([clinicId])
+}
+
+/// Serviço do catálogo (limpeza de pele, depilação a laser...).
+model Service {
+  id          String   @id @default(cuid())
+  clinicId    String
+  clinic      Clinic   @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  name        String
+  category    String?
+  description String?
+  /// Duração do atendimento, em minutos.
+  durationMin Int
+  /// Intervalo para preparar a sala depois do atendimento, em minutos.
+  prepMin     Int      @default(0)
+  price       Decimal  @db.Decimal(10, 2)
+  /// Materiais usados. Vira baixa de estoque quando o módulo de compras existir.
+  materials   String?
+  /// Aparece para o cliente agendar sozinho (WhatsApp e link).
+  bookable    Boolean  @default(true)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  professionals ServiceProfessional[]
+  rooms         ServiceRoom[]
+  equipment     ServiceEquipment[]
+  packageItems  PackageItem[]
+
+  @@unique([clinicId, name])
+  @@index([clinicId])
+}
+
+/// Profissional habilitado a fazer o serviço, com preço diferenciado opcional.
+model ServiceProfessional {
+  serviceId      String
+  service        Service      @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  professionalId String
+  professional   Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  price          Decimal?     @db.Decimal(10, 2)
+
+  @@id([serviceId, professionalId])
+}
+
+/// Sala que comporta o serviço. Sem nenhuma, qualquer sala serve.
+model ServiceRoom {
+  serviceId String
+  service   Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  roomId    String
+  room      Room    @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@id([serviceId, roomId])
+}
+
+/// Equipamento necessário para o serviço.
+model ServiceEquipment {
+  serviceId   String
+  service     Service   @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  equipmentId String
+  equipment   Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+
+  @@id([serviceId, equipmentId])
+}
+
+/// Pacote de sessões vendido ao cliente (o saldo por cliente chega com o cadastro de clientes).
+model Package {
+  id           String   @id @default(cuid())
+  clinicId     String
+  clinic       Clinic   @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  name         String
+  price        Decimal  @db.Decimal(10, 2)
+  /// Validade em dias a partir da compra.
+  validityDays Int
+  description  String?
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  items PackageItem[]
+
+  @@unique([clinicId, name])
+  @@index([clinicId])
+}
+
+/// Quantas sessões de cada serviço o pacote inclui.
+model PackageItem {
+  packageId String
+  package   Package @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  serviceId String
+  service   Service @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  sessions  Int
+
+  @@id([packageId, serviceId])
 }

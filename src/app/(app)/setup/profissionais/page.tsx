@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Alert, Button, Card } from "@/components/ui";
 import { db } from "@/lib/db";
@@ -45,7 +46,10 @@ export default async function ProfissionaisPage(props: PageProps<"/setup/profiss
       {params.erro === "profissional" && <Alert>Cadastre pelo menos um profissional ativo com jornada para continuar.</Alert>}
       {params.ok && (
         <p role="status" className="rounded-lg border border-ok/30 bg-ok/10 px-4 py-3 text-sm text-ok">
-          Etapa de profissionais concluída. As próximas etapas (serviços e as demais) chegam nas próximas entregas.
+          Etapa de profissionais concluída.{" "}
+          <Link href="/setup/servicos" className="font-medium underline">
+            Seguir para serviços e pacotes
+          </Link>
         </p>
       )}
 
