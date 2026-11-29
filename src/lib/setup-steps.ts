@@ -4,7 +4,7 @@ export const SETUP_STEPS = [
   { n: 2, href: "/setup/unidades", title: "Unidades e funcionamento", detail: "Unidades, horários, feriados" },
   { n: 3, href: "/setup/salas", title: "Salas", detail: "Metragem, equipamentos, fotos e tour virtual" },
   { n: 4, href: "/setup/profissionais", title: "Profissionais", detail: "Convites, perfil, jornada e cadastro facial" },
-  { n: 5, href: null, title: "Serviços e pacotes", detail: "Duração, preço, sala e equipamento" },
+  { n: 5, href: "/setup/servicos", title: "Serviços e pacotes", detail: "Duração, preço, sala e equipamento" },
   { n: 6, href: null, title: "Comissões", detail: "Percentual, fixo ou misto" },
   { n: 7, href: null, title: "WhatsApp", detail: "Conexão com a conta Business verificada" },
   { n: 8, href: null, title: "Pagamentos", detail: "Provedor, chave Pix e sinal" },
