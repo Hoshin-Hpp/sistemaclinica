@@ -62,7 +62,9 @@ export default async function WhatsAppPage(props: PageProps<"/setup/whatsapp">) 
           {params.ok === "depois"
             ? "WhatsApp fica para depois. A agenda funciona sem ele, e você pode voltar a esta etapa quando quiser."
             : "Etapa do WhatsApp concluída."}{" "}
-          As próximas etapas (pagamentos e as demais) chegam nas próximas entregas.
+          <Link href="/setup/pagamentos" className="font-medium underline">
+            Seguir para pagamentos
+          </Link>
         </p>
       )}
 
