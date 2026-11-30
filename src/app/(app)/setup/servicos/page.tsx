@@ -57,7 +57,10 @@ export default async function ServicosPage(props: PageProps<"/setup/servicos">) 
       {params.erro === "servico" && <Alert>Cadastre pelo menos um serviço ativo para continuar.</Alert>}
       {params.ok && (
         <p role="status" className="rounded-lg border border-ok/30 bg-ok/10 px-4 py-3 text-sm text-ok">
-          Etapa de serviços e pacotes concluída. As próximas etapas (comissões e as demais) chegam nas próximas entregas.
+          Etapa de serviços e pacotes concluída.{" "}
+          <Link href="/setup/comissoes" className="font-medium underline">
+            Seguir para comissões
+          </Link>
         </p>
       )}
 
@@ -134,6 +137,7 @@ export default async function ServicosPage(props: PageProps<"/setup/servicos">) 
                       durationMin: String(s.durationMin),
                       prepMin: String(s.prepMin),
                       price: moneyInput(s.price),
+                      supplyCost: Number(s.supplyCost) ? moneyInput(s.supplyCost) : "",
                       description: s.description ?? "",
                       materials: s.materials ?? "",
                       bookable: s.bookable ? "on" : "",

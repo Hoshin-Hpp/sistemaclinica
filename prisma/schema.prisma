@@ -46,17 +46,18 @@ model Clinic {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  units         Unit[]
-  memberships   Membership[]
-  auditLogs     AuditLog[]
-  rooms         Room[]
-  equipment     Equipment[]
-  professionals Professional[]
-  invites       Invite[]
-  services      Service[]
-  packages      Package[]
-  faceTemplates FaceTemplate[]
-  timeEntries   TimeEntry[]
+  units           Unit[]
+  memberships     Membership[]
+  auditLogs       AuditLog[]
+  rooms           Room[]
+  equipment       Equipment[]
+  professionals   Professional[]
+  invites         Invite[]
+  services        Service[]
+  packages        Package[]
+  faceTemplates   FaceTemplate[]
+  timeEntries     TimeEntry[]
+  commissionRules CommissionRule[]
 }
 
 /// Unidade física de uma clínica (a clínica pode ter uma ou várias).
@@ -241,12 +242,13 @@ model Professional {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  photo       ProfessionalPhoto?
-  schedules   WorkSchedule[]
-  invites     Invite[]
-  services    ServiceProfessional[]
-  face        FaceTemplate?
-  timeEntries TimeEntry[]
+  photo           ProfessionalPhoto?
+  schedules       WorkSchedule[]
+  invites         Invite[]
+  services        ServiceProfessional[]
+  face            FaceTemplate?
+  timeEntries     TimeEntry[]
+  commissionRules CommissionRule[]
 
   @@unique([clinicId, email])
   @@index([clinicId])
@@ -310,16 +312,19 @@ model Service {
   price       Decimal  @db.Decimal(10, 2)
   /// Materiais usados. Vira baixa de estoque quando o módulo de compras existir.
   materials   String?
+  /// Custo estimado dos insumos por atendimento (pode ser descontado da comissão).
+  supplyCost  Decimal  @default(0) @db.Decimal(10, 2)
   /// Aparece para o cliente agendar sozinho (WhatsApp e link).
   bookable    Boolean  @default(true)
   active      Boolean  @default(true)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  professionals ServiceProfessional[]
-  rooms         ServiceRoom[]
-  equipment     ServiceEquipment[]
-  packageItems  PackageItem[]
+  professionals   ServiceProfessional[]
+  rooms           ServiceRoom[]
+  equipment       ServiceEquipment[]
+  packageItems    PackageItem[]
+  commissionRules CommissionRule[]
 
   @@unique([clinicId, name])
   @@index([clinicId])
@@ -440,4 +445,34 @@ model TimeEntry {
 
   @@index([clinicId, at])
   @@index([professionalId, at])
+}
+
+enum CommissionMode {
+  NONE // Sem comissão (ex.: salário fixo)
+  PERCENT // Percentual sobre o valor recebido
+  FIXED // Valor fixo por atendimento
+  MIXED // Valor fixo + percentual
+}
+
+/// Regra de comissão. Sem serviço = regra padrão do profissional; com serviço = exceção para aquele serviço.
+model CommissionRule {
+  id             String         @id @default(cuid())
+  clinicId       String
+  clinic         Clinic         @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  professionalId String
+  professional   Professional   @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  serviceId      String?
+  service        Service?       @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  mode           CommissionMode
+  /// Percentual (0 a 100) para PERCENT e MIXED.
+  percent        Decimal?       @db.Decimal(5, 2)
+  /// Valor fixo por atendimento para FIXED e MIXED.
+  fixedAmount    Decimal?       @db.Decimal(10, 2)
+  /// Desconta o custo dos insumos do serviço antes de aplicar o percentual.
+  deductSupplies Boolean        @default(false)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@unique([professionalId, serviceId])
+  @@index([clinicId])
 }
