@@ -24,7 +24,10 @@ export type Permission =
   | "finance:view" // financeiro consolidado
   | "commissions:all"
   | "commissions:own"
-  | "audit:view";
+  | "audit:view"
+  | "timeclock:kiosk" // tela de ponto da recepção
+  | "timeclock:manage" // cadastro facial, espelho de ponto e lançamentos manuais
+  | "timeclock:own"; // bater o próprio ponto pelo celular
 
 const PERMISSIONS: Record<Role, readonly Permission[]> = {
   OWNER: [
@@ -40,6 +43,8 @@ const PERMISSIONS: Record<Role, readonly Permission[]> = {
     "commissions:all",
     "commissions:own",
     "audit:view",
+    "timeclock:kiosk",
+    "timeclock:manage",
   ],
   MANAGER: [
     "team:view",
@@ -50,9 +55,11 @@ const PERMISSIONS: Record<Role, readonly Permission[]> = {
     "clients:sensitive",
     "cash:operate",
     "commissions:all",
+    "timeclock:kiosk",
+    "timeclock:manage",
   ],
-  RECEPTION: ["agenda:all", "clients:basic", "cash:operate"],
-  PROFESSIONAL: ["agenda:own", "clients:basic", "clients:sensitive", "commissions:own"],
+  RECEPTION: ["agenda:all", "clients:basic", "cash:operate", "timeclock:kiosk"],
+  PROFESSIONAL: ["agenda:own", "clients:basic", "clients:sensitive", "commissions:own", "timeclock:own"],
   FINANCE: ["finance:view", "commissions:all", "cash:operate"],
 };
 

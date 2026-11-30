@@ -13,27 +13,27 @@ datasource db {
 
 /// Perfis de acesso (ver "Perfis de usuário e permissões" na proposta).
 enum Role {
-  OWNER        // Dono / administrador
-  MANAGER      // Gerente
-  RECEPTION    // Recepção
+  OWNER // Dono / administrador
+  MANAGER // Gerente
+  RECEPTION // Recepção
   PROFESSIONAL // Profissional
-  FINANCE      // Financeiro
+  FINANCE // Financeiro
 }
 
 /// Uma clínica (inquilino). No futuro, cada assinante do SaaS é uma clínica.
 model Clinic {
-  id        String   @id @default(cuid())
-  name      String
-  legalName String?
-  cnpj      String?  @unique
-  website   String?
-  phone     String?
-  whatsapp  String?
-  email     String?
-  about     String?
-  logoUrl   String?
-  instagram String?
-  facebook  String?
+  id             String    @id @default(cuid())
+  name           String
+  legalName      String?
+  cnpj           String?   @unique
+  website        String?
+  phone          String?
+  whatsapp       String?
+  email          String?
+  about          String?
+  logoUrl        String?
+  instagram      String?
+  facebook       String?
   /// Quando os dados foram importados do site (etapa 1 do setup).
   siteImportedAt DateTime?
   /// Serviços encontrados no site, sugeridos na etapa 5 do setup.
@@ -46,15 +46,17 @@ model Clinic {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  units       Unit[]
-  memberships Membership[]
-  auditLogs   AuditLog[]
+  units         Unit[]
+  memberships   Membership[]
+  auditLogs     AuditLog[]
   rooms         Room[]
   equipment     Equipment[]
   professionals Professional[]
   invites       Invite[]
   services      Service[]
   packages      Package[]
+  faceTemplates FaceTemplate[]
+  timeEntries   TimeEntry[]
 }
 
 /// Unidade física de uma clínica (a clínica pode ter uma ou várias).
@@ -194,16 +196,16 @@ model Membership {
 
 /// Registro de auditoria (LGPD): quem fez o quê e quando.
 model AuditLog {
-  id         String   @id @default(cuid())
-  clinicId   String
-  clinic     Clinic   @relation(fields: [clinicId], references: [id], onDelete: Cascade)
-  userId     String?
-  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
-  action     String
-  entity     String
-  entityId   String?
-  metadata   Json?
-  createdAt  DateTime @default(now())
+  id        String   @id @default(cuid())
+  clinicId  String
+  clinic    Clinic   @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String
+  entity    String
+  entityId  String?
+  metadata  Json?
+  createdAt DateTime @default(now())
 
   @@index([clinicId, createdAt])
 }
@@ -239,10 +241,12 @@ model Professional {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  photo     ProfessionalPhoto?
-  schedules WorkSchedule[]
-  invites   Invite[]
-  services  ServiceProfessional[]
+  photo       ProfessionalPhoto?
+  schedules   WorkSchedule[]
+  invites     Invite[]
+  services    ServiceProfessional[]
+  face        FaceTemplate?
+  timeEntries TimeEntry[]
 
   @@unique([clinicId, email])
   @@index([clinicId])
@@ -381,4 +385,59 @@ model PackageItem {
   sessions  Int
 
   @@id([packageId, serviceId])
+}
+
+/// Cadastro facial para o ponto. Guarda só as assinaturas numéricas do rosto (128 números
+/// por amostra), nunca a imagem. Apagado quando o profissional revoga o consentimento.
+model FaceTemplate {
+  professionalId String       @id
+  professional   Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  clinicId       String
+  clinic         Clinic       @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  /// Lista de amostras; cada uma é um vetor de 128 números.
+  descriptors    Json
+  /// Modelo que gerou as amostras (trocar o modelo exige novo cadastro).
+  model          String
+  createdById    String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([clinicId])
+}
+
+enum TimeEntryKind {
+  IN // Entrada
+  BREAK_START // Saída para o almoço
+  BREAK_END // Volta do almoço
+  OUT // Saída
+}
+
+enum TimeEntrySource {
+  KIOSK // Tablet ou celular da recepção
+  MOBILE // Celular do próprio profissional
+  MANUAL // Lançado pela gestão, com justificativa
+}
+
+/// Marcação de ponto.
+model TimeEntry {
+  id             String          @id @default(cuid())
+  clinicId       String
+  clinic         Clinic          @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  professionalId String
+  professional   Professional    @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  at             DateTime
+  kind           TimeEntryKind
+  source         TimeEntrySource
+  /// Distância entre o rosto lido e o cadastro (menor = mais parecido).
+  faceDistance   Float?
+  latitude       Float?
+  longitude      Float?
+  accuracyM      Float?
+  /// Motivo do lançamento manual.
+  reason         String?
+  createdById    String?
+  createdAt      DateTime        @default(now())
+
+  @@index([clinicId, at])
+  @@index([professionalId, at])
 }

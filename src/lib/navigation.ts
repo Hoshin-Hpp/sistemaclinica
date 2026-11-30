@@ -8,6 +8,8 @@ const ITEMS: (NavItem & { permission?: Permission })[] = [
   { href: "/clientes", label: "Clientes", permission: "clients:basic", soon: true },
   { href: "/caixa", label: "Caixa", permission: "cash:operate", soon: true },
   { href: "/financeiro", label: "Financeiro", permission: "finance:view", soon: true },
+  { href: "/ponto", label: "Ponto", permission: "timeclock:kiosk" },
+  { href: "/meu-ponto", label: "Meu ponto", permission: "timeclock:own" },
   { href: "/equipe", label: "Equipe", permission: "team:view" },
   { href: "/setup", label: "Setup da clínica", permission: "setup:manage" },
 ];
