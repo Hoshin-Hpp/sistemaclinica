@@ -46,18 +46,21 @@ model Clinic {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  units           Unit[]
-  memberships     Membership[]
-  auditLogs       AuditLog[]
-  rooms           Room[]
-  equipment       Equipment[]
-  professionals   Professional[]
-  invites         Invite[]
-  services        Service[]
-  packages        Package[]
-  faceTemplates   FaceTemplate[]
-  timeEntries     TimeEntry[]
-  commissionRules CommissionRule[]
+  units             Unit[]
+  memberships       Membership[]
+  auditLogs         AuditLog[]
+  rooms             Room[]
+  equipment         Equipment[]
+  professionals     Professional[]
+  invites           Invite[]
+  services          Service[]
+  packages          Package[]
+  faceTemplates     FaceTemplate[]
+  timeEntries       TimeEntry[]
+  commissionRules   CommissionRule[]
+  whatsappAccount   WhatsAppAccount?
+  whatsappTemplates WhatsAppTemplate[]
+  whatsappMessages  WhatsAppMessage[]
 }
 
 /// Unidade física de uma clínica (a clínica pode ter uma ou várias).
@@ -475,4 +478,68 @@ model CommissionRule {
 
   @@unique([professionalId, serviceId])
   @@index([clinicId])
+}
+
+/// Número de WhatsApp Business da clínica (API oficial da Meta). Os segredos ficam criptografados.
+model WhatsAppAccount {
+  clinicId       String    @id
+  clinic         Clinic    @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  /// Conta do WhatsApp Business (WABA) e número na Meta.
+  wabaId         String
+  phoneNumberId  String    @unique
+  displayPhone   String?
+  verifiedName   String?
+  qualityRating  String?
+  /// Token de acesso permanente (usuário do sistema), criptografado.
+  accessTokenEnc String
+  /// Chave secreta do app da Meta, criptografada; confere a assinatura do webhook.
+  appSecretEnc   String?
+  /// Texto combinado com a Meta para validar o endereço do webhook.
+  verifyToken    String    @unique
+  /// CONNECTED quando o último teste passou; ERROR com a mensagem em lastError.
+  status         String    @default("PENDING")
+  lastError      String?
+  connectedAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+/// Modelo de mensagem enviado para aprovação da Meta (necessário fora da janela de 24 h).
+model WhatsAppTemplate {
+  id             String   @id @default(cuid())
+  clinicId       String
+  clinic         Clinic   @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  name           String
+  language       String   @default("pt_BR")
+  category       String
+  /// PENDING, APPROVED, REJECTED, PAUSED ou DISABLED, como a Meta informa.
+  status         String
+  metaId         String?
+  rejectedReason String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([clinicId, name, language])
+}
+
+/// Mensagem recebida ou enviada pelo WhatsApp.
+model WhatsAppMessage {
+  id          String   @id @default(cuid())
+  clinicId    String
+  clinic      Clinic   @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  /// IN = do cliente para a clínica; OUT = da clínica para o cliente.
+  direction   String
+  waMessageId String   @unique
+  /// Telefone do cliente, só dígitos com DDI (ex.: 5511999998888).
+  contact     String
+  contactName String?
+  type        String
+  body        String?
+  /// Situação de entrega das mensagens enviadas: sent, delivered, read, failed.
+  status      String?
+  sentAt      DateTime
+  createdAt   DateTime @default(now())
+
+  @@index([clinicId, sentAt])
+  @@index([clinicId, contact])
 }

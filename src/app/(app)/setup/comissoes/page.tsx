@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Alert, Button, Card } from "@/components/ui";
 import { db } from "@/lib/db";
@@ -54,7 +55,10 @@ export default async function ComissoesPage(props: PageProps<"/setup/comissoes">
       {params.erro === "regra" && <Alert>Defina a regra padrão de cada profissional ativo (pode ser “Sem comissão”).</Alert>}
       {params.ok && (
         <p role="status" className="rounded-lg border border-ok/30 bg-ok/10 px-4 py-3 text-sm text-ok">
-          Etapa de comissões concluída. As próximas etapas (WhatsApp e as demais) chegam nas próximas entregas.
+          Etapa de comissões concluída.{" "}
+          <Link href="/setup/whatsapp" className="font-medium underline">
+            Seguir para o WhatsApp
+          </Link>
         </p>
       )}
       <p className="text-sm text-ink-soft">
