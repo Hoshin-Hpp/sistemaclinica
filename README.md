@@ -7,7 +7,7 @@ A proposta completa (escopo, requisitos e roadmap) fica com o responsável pelo 
 
 ## Situação atual
 
-### Fase 1 (em andamento): setup da clínica (etapas 1 a 5) e ponto facial
+### Fase 1 (em andamento): setup da clínica (etapas 1 a 6) e ponto facial
 
 - Etapa 1: dados da clínica, com busca automática no site (dados estruturados, metatags, links e texto),
   mostrando a origem de cada campo para revisão. Validação de CNPJ, CEP e UF.
@@ -18,6 +18,8 @@ A proposta completa (escopo, requisitos e roadmap) fica com o responsável pelo 
   com aceite do termo de biometria facial (LGPD).
 - Etapa 5: serviços (duração, preparo da sala, preço, profissionais com preço próprio, salas e equipamentos)
   e pacotes de sessões com validade, com sugestões vindas do site.
+- Etapa 6: comissões por profissional (percentual, valor fixo, misto ou sem comissão), com exceções por serviço,
+  opção de descontar o custo dos insumos e simulação do valor por atendimento.
 - Ponto com reconhecimento facial feito no próprio aparelho (`@vladmandic/face-api`): só a assinatura numérica
   do rosto vai ao servidor, nunca a foto. Prova de vida pedindo para virar o rosto para um lado sorteado.
   - Recepção (`/ponto`): tablet identifica quem é e registra entrada, almoço, volta e saída.

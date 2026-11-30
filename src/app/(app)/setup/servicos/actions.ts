@@ -40,7 +40,7 @@ export async function saveService(serviceId: string | null, _state: FormState, f
   else if (!links.professionals.length) errors.professionals = ["Marque pelo menos um profissional que faz este serviço."];
   if (!parsed.success || Object.keys(errors).length) return { errors, values, message: "Revise os campos destacados." };
 
-  const data = { ...parsed.data, price: parsed.data.price! };
+  const data = { ...parsed.data, price: parsed.data.price!, supplyCost: parsed.data.supplyCost ?? 0 };
   if (serviceId && !(await db.service.findFirst({ where: { id: serviceId, clinicId: me.clinic.id }, select: { id: true } }))) {
     return { message: "Serviço não encontrado." };
   }

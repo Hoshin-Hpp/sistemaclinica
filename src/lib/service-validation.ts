@@ -24,6 +24,12 @@ export const serviceSchema = z.object({
     .max(600, "Máximo de 10 horas."),
   prepMin: z.coerce.number().int("Use minutos inteiros.").min(0, "Não pode ser negativo.").max(120, "Máximo de 120 minutos."),
   price,
+  supplyCost: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => (v ? parseMoney(v) : 0))
+    .refine((v) => v !== null && v < 100_000, "Informe o custo, por exemplo 25,00, ou deixe em branco."),
   description: optional.refine((v) => !v || v.length <= 1000, "Use no máximo 1.000 caracteres."),
   materials: optional.refine((v) => !v || v.length <= 500, "Use no máximo 500 caracteres."),
   bookable: z.string().optional().transform((v) => v === "on"),

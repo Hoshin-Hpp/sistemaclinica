@@ -72,7 +72,10 @@ export function ServiceForm({
         <Field label="Preço (R$)" name={id("price")} error={e?.price}>
           <Input id={id("price")} name="price" defaultValue={v.price} inputMode="decimal" required placeholder="150,00" />
         </Field>
-        <label className={`${check} self-end`}>
+        <Field label="Custo de insumos por atendimento (R$)" name={id("supplyCost")} error={e?.supplyCost} hint="Opcional. Pode ser descontado antes da comissão.">
+          <Input id={id("supplyCost")} name="supplyCost" defaultValue={v.supplyCost} inputMode="decimal" placeholder="0,00" />
+        </Field>
+        <label className={`${check} self-end sm:col-span-2`}>
           <input type="checkbox" name="bookable" defaultChecked={v.bookable === "on"} className="size-5 accent-brand-600" />
           O cliente pode agendar sozinho (WhatsApp e link)
         </label>
