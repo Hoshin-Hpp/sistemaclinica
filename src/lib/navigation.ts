@@ -5,7 +5,7 @@ export type NavItem = { href: string; label: string; soon?: boolean };
 const ITEMS: (NavItem & { permission?: Permission })[] = [
   { href: "/painel", label: "Painel" },
   { href: "/agenda", label: "Agenda", soon: true },
-  { href: "/clientes", label: "Clientes", permission: "clients:basic", soon: true },
+  { href: "/clientes", label: "Clientes", permission: "clients:basic" },
   { href: "/caixa", label: "Caixa", permission: "cash:operate", soon: true },
   { href: "/financeiro", label: "Financeiro", permission: "finance:view", soon: true },
   { href: "/ponto", label: "Ponto", permission: "timeclock:kiosk" },

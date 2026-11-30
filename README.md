@@ -7,7 +7,7 @@ A proposta completa (escopo, requisitos e roadmap) fica com o responsável pelo 
 
 ## Situação atual
 
-### Fase 1 (em andamento): setup da clínica (etapas 1 a 8) e ponto facial
+### Fase 1 (em andamento): setup da clínica (etapas 1 a 9) e ponto facial
 
 - Etapa 1: dados da clínica, com busca automática no site (dados estruturados, metatags, links e texto),
   mostrando a origem de cada campo para revisão. Validação de CNPJ, CEP e UF.
@@ -27,6 +27,15 @@ A proposta completa (escopo, requisitos e roadmap) fica com o responsável pelo 
 - Etapa 8: pagamentos. Formas aceitas no caixa, parcelamento, chave Pix validada com Pix copia e cola e QR Code
   de teste (BR Code do Banco Central), provedor Asaas ou Mercado Pago com teste da chave na hora (ambiente de
   testes ou produção) e regras do sinal (percentual ou fixo, prazo de retenção e reserva do pedido do WhatsApp).
+- Etapa 9: migração de dados, opcional. Planilhas de clientes, serviços e profissionais em .xlsx ou .csv
+  (CSV do Excel com ponto e vírgula e acentos em Windows-1252), com modelo para baixar, ligação de cada coluna ao
+  campo (as conhecidas já vêm marcadas) e relatório das linhas com erro. Reenviar a planilha atualiza, sem duplicar
+  (clientes pelo CPF, telefone ou e-mail; serviços pelo nome). As linhas ficam guardadas só até a importação rodar.
+  Fichas em Word (.docx) têm o texto extraído (`mammoth`) e são ligadas ao cliente pelo CPF escrito na ficha ou
+  pelo nome no arquivo; as que sobram são ligadas à mão pela busca de clientes.
+- Clientes (`/clientes`): busca por nome, CPF, telefone, e-mail e texto das fichas, e página do cliente com as
+  fichas. Fichas e a busca no texto delas só aparecem para perfis com acesso a dados sensíveis; cada download vai
+  para a auditoria. Cadastro e edição manual de clientes chegam com o módulo de clientes.
 - Ponto com reconhecimento facial feito no próprio aparelho (`@vladmandic/face-api`): só a assinatura numérica
   do rosto vai ao servidor, nunca a foto. Prova de vida pedindo para virar o rosto para um lado sorteado.
   - Recepção (`/ponto`): tablet identifica quem é e registra entrada, almoço, volta e saída.

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import QRCode from "qrcode";
 import { Alert, Button, Card } from "@/components/ui";
@@ -65,7 +66,10 @@ export default async function PagamentosPage(props: PageProps<"/setup/pagamentos
       {params.erro === "config" && !settings?.acceptedMethods.length && <Alert>Salve a configuração de pagamentos (com pelo menos uma forma aceita) para continuar.</Alert>}
       {params.ok && (
         <p role="status" className="rounded-lg border border-ok/30 bg-ok/10 px-4 py-3 text-sm text-ok">
-          Etapa de pagamentos concluída. As próximas etapas (migração de dados e revisão final) chegam nas próximas entregas.
+          Etapa de pagamentos concluída.{" "}
+          <Link href="/setup/migracao" className="font-medium underline">
+            Seguir para a migração de dados
+          </Link>
         </p>
       )}
 

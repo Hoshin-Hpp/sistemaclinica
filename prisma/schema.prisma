@@ -62,6 +62,9 @@ model Clinic {
   whatsappTemplates WhatsAppTemplate[]
   whatsappMessages  WhatsAppMessage[]
   paymentSettings   PaymentSettings?
+  clients           Client[]
+  clientDocuments   ClientDocument[]
+  importRuns        ImportRun[]
 }
 
 /// Unidade física de uma clínica (a clínica pode ter uma ou várias).
@@ -578,4 +581,85 @@ model PaymentSettings {
   holdMinutes        Int       @default(15)
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
+}
+
+/// Cliente da clínica (cadastro básico). Anamnese e fotos ficam em tabelas próprias, com acesso restrito.
+model Client {
+  id        String    @id @default(cuid())
+  clinicId  String
+  clinic    Clinic    @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  name      String
+  /// Só dígitos. Único por clínica (conferido no código, porque pode ficar vazio).
+  cpf       String?
+  birthDate DateTime? @db.Date
+  /// Só dígitos, com DDD.
+  phone     String?
+  email     String?
+  zipCode   String?
+  street    String?
+  number    String?
+  district  String?
+  city      String?
+  state     String?   @db.Char(2)
+  /// Como conheceu a clínica (Instagram, indicação...).
+  source    String?
+  notes     String?
+  active    Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  documents ClientDocument[]
+
+  @@index([clinicId, name])
+  @@index([clinicId, cpf])
+  @@index([clinicId, phone])
+}
+
+/// Ficha ou documento em Word anexado ao cliente, com o texto extraído para busca.
+model ClientDocument {
+  id           String   @id @default(cuid())
+  clinicId     String
+  clinic       Clinic   @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  /// Vazio enquanto ninguém ligou o arquivo a um cliente.
+  clientId     String?
+  client       Client?  @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  fileName     String
+  mimeType     String
+  size         Int
+  data         Bytes
+  text         String
+  /// Como o cliente foi encontrado: CPF, NAME ou MANUAL.
+  matchedBy    String?
+  uploadedById String?
+  createdAt    DateTime @default(now())
+
+  @@index([clinicId, clientId])
+}
+
+/// Uma importação de planilha (etapa 9 do setup). O arquivo fica guardado só até a importação rodar.
+model ImportRun {
+  id          String    @id @default(cuid())
+  clinicId    String
+  clinic      Clinic    @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  /// CLIENTS, SERVICES ou PROFESSIONALS.
+  kind        String
+  fileName    String
+  /// MAPPING (esperando a ligação das colunas) ou DONE.
+  status      String    @default("MAPPING")
+  /// Linhas da planilha já lidas (cabeçalho na primeira), apagadas depois de importar.
+  rows        Json?
+  /// Linha do cabeçalho na planilha, para o relatório citar a linha certa do Excel.
+  headerLine  Int       @default(1)
+  total       Int       @default(0)
+  created     Int       @default(0)
+  updated     Int       @default(0)
+  failed      Int       @default(0)
+  /// [{ line, message }]
+  errors      Json?
+  mapping     Json?
+  createdById String?
+  createdAt   DateTime  @default(now())
+  finishedAt  DateTime?
+
+  @@index([clinicId, createdAt])
 }
