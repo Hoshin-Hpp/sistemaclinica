@@ -7,7 +7,7 @@ A proposta completa (escopo, requisitos e roadmap) fica com o responsável pelo 
 
 ## Situação atual
 
-### Fase 1 (em andamento): setup da clínica (etapas 1 a 7) e ponto facial
+### Fase 1 (em andamento): setup da clínica (etapas 1 a 8) e ponto facial
 
 - Etapa 1: dados da clínica, com busca automática no site (dados estruturados, metatags, links e texto),
   mostrando a origem de cada campo para revisão. Validação de CNPJ, CEP e UF.
@@ -24,6 +24,9 @@ A proposta completa (escopo, requisitos e roadmap) fica com o responsável pelo 
   (token e chave secreta guardados com AES-256-GCM, chave em `DATA_KEY`), envio dos 3 modelos padrão para aprovação
   e webhook em `/api/whatsapp/webhook` que confere a assinatura da Meta e grava as mensagens recebidas.
   Pode ser deixada para depois: a agenda funciona sem WhatsApp.
+- Etapa 8: pagamentos. Formas aceitas no caixa, parcelamento, chave Pix validada com Pix copia e cola e QR Code
+  de teste (BR Code do Banco Central), provedor Asaas ou Mercado Pago com teste da chave na hora (ambiente de
+  testes ou produção) e regras do sinal (percentual ou fixo, prazo de retenção e reserva do pedido do WhatsApp).
 - Ponto com reconhecimento facial feito no próprio aparelho (`@vladmandic/face-api`): só a assinatura numérica
   do rosto vai ao servidor, nunca a foto. Prova de vida pedindo para virar o rosto para um lado sorteado.
   - Recepção (`/ponto`): tablet identifica quem é e registra entrada, almoço, volta e saída.

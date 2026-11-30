@@ -61,6 +61,7 @@ model Clinic {
   whatsappAccount   WhatsAppAccount?
   whatsappTemplates WhatsAppTemplate[]
   whatsappMessages  WhatsAppMessage[]
+  paymentSettings   PaymentSettings?
 }
 
 /// Unidade física de uma clínica (a clínica pode ter uma ou várias).
@@ -542,4 +543,39 @@ model WhatsAppMessage {
 
   @@index([clinicId, sentAt])
   @@index([clinicId, contact])
+}
+
+/// Configuração de pagamentos da clínica (etapa 8 do setup).
+model PaymentSettings {
+  clinicId           String    @id
+  clinic             Clinic    @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  /// NONE (só Pix pela chave, conferido pela recepção), ASAAS ou MERCADO_PAGO.
+  provider           String    @default("NONE")
+  /// SANDBOX (testes) ou PRODUCTION.
+  environment        String    @default("PRODUCTION")
+  /// Chave de API do Asaas ou token de acesso do Mercado Pago, criptografado.
+  apiKeyEnc          String?
+  /// Nome da conta no provedor, lido no teste de conexão.
+  providerAccount    String?
+  providerStatus     String    @default("PENDING")
+  providerError      String?
+  providerCheckedAt  DateTime?
+  /// CPF, CNPJ, EMAIL, PHONE ou EVP (aleatória).
+  pixKeyType         String?
+  pixKey             String?
+  /// Nome e cidade que aparecem no Pix (máx. 25 e 15 caracteres, sem acento).
+  pixMerchantName    String?
+  pixMerchantCity    String?
+  /// Formas aceitas no caixa: CASH, PIX, DEBIT, CREDIT.
+  acceptedMethods    String[]
+  maxInstallments    Int       @default(1)
+  /// Sinal no agendamento: NONE, PERCENT ou FIXED.
+  depositMode        String    @default("NONE")
+  depositValue       Decimal?  @db.Decimal(10, 2)
+  /// Cancelamento com menos dessas horas (ou falta) retém o sinal.
+  depositRefundHours Int       @default(24)
+  /// Quanto tempo um pedido do WhatsApp segura o horário esperando o sinal.
+  holdMinutes        Int       @default(15)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 }
