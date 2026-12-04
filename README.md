@@ -54,6 +54,15 @@ A proposta completa (escopo, requisitos e roadmap) fica com o responsável pelo 
     `horario_disponivel` aprovado, avisa o primeiro pelo WhatsApp. Agendar a partir da fila dá baixa na entrada.
   - Registro do atendimento (procedimento, produtos usados e observações), só para perfis com dados sensíveis;
     o profissional registra os próprios atendimentos. A página do cliente mostra o histórico de atendimentos.
+- Caixa (`/caixa`), para recepção, gerência, financeiro e dono:
+  - Cada pessoa abre o próprio caixa do dia com o troco inicial, registra sangrias e suprimentos e fecha contando
+    a gaveta. O sistema mostra o dinheiro esperado e exige explicação quando a contagem não bate.
+  - Recebimento pelo atendimento (a lista "A receber hoje" mostra quem já chegou, e a tela do agendamento tem
+    o atalho) ou avulso. Dinheiro com troco, Pix, débito e crédito parcelado, dividindo entre formas, com desconto
+    em valor ou percentual. Só as formas e parcelas ativadas no setup aparecem.
+  - Recibo numerado em PDF e envio pelo WhatsApp com o modelo `recibo_atendimento` (sem WhatsApp conectado,
+    abre o WhatsApp do aparelho com o texto pronto). Cancelar pede motivo e só vale enquanto o caixa está aberto.
+    O recibo não substitui nota fiscal.
 - Clientes (`/clientes`): busca por nome, CPF, telefone, e-mail e texto das fichas, e página do cliente com as
   fichas. Fichas e a busca no texto delas só aparecem para perfis com acesso a dados sensíveis; cada download vai
   para a auditoria. Cadastro e edição manual de clientes chegam com o módulo de clientes.
