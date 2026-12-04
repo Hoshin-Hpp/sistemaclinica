@@ -76,7 +76,7 @@ A proposta completa (escopo, requisitos e roadmap) fica com o responsável pelo 
     2, 3 ou 4 semanas, até 12 sessões; datas sem horário livre são puladas e listadas.
 - WhatsApp:
   - Lembrete 24 h antes com o modelo `lembrete_agendamento` (botões Confirmar, Remarcar e Cancelar), enviado pela rotina
-    de hora em hora `/api/cron/lembretes` (cron da Vercel em `vercel.json`, protegido por `CRON_SECRET`). Confirmar
+    de hora em hora `/api/cron/lembretes` (agendada no GitHub Actions em `.github/workflows/rotinas.yml`, protegida por `CRON_SECRET`; o repositório precisa dos segredos `APP_URL` e `CRON_SECRET`). Confirmar
     confirma o agendamento, Cancelar cancela, Remarcar avisa a recepção; o cliente recebe uma resposta automática.
   - Lembretes (`/agenda/lembretes`): hoje, amanhã e depois, com quem já recebeu e o que respondeu. Sem WhatsApp
     conectado ou com o modelo em análise, abre o WhatsApp do aparelho com o texto pronto e marca como enviado.

@@ -1,7 +1,7 @@
 import "server-only";
 import { timingSafeEqual } from "node:crypto";
 
-/** Rotinas agendadas: a Vercel envia "Authorization: Bearer <CRON_SECRET>". */
+/** Rotinas agendadas (GitHub Actions, .github/workflows/rotinas.yml) enviam "Authorization: Bearer <CRON_SECRET>". */
 export function cronAuthorized(req: Request): Response | null {
   const secret = process.env.CRON_SECRET;
   if (!secret) return new Response("CRON_SECRET não configurado.", { status: 503 });
