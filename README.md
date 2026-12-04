@@ -7,7 +7,7 @@ A proposta completa (escopo, requisitos e roadmap) fica com o responsável pelo 
 
 ## Situação atual
 
-### Fase 1 (em andamento): setup da clínica (etapas 1 a 9) e ponto facial
+### Fase 1 (em andamento): setup da clínica (10 etapas) e ponto facial
 
 - Etapa 1: dados da clínica, com busca automática no site (dados estruturados, metatags, links e texto),
   mostrando a origem de cada campo para revisão. Validação de CNPJ, CEP e UF.
@@ -33,6 +33,10 @@ A proposta completa (escopo, requisitos e roadmap) fica com o responsável pelo 
   (clientes pelo CPF, telefone ou e-mail; serviços pelo nome). As linhas ficam guardadas só até a importação rodar.
   Fichas em Word (.docx) têm o texto extraído (`mammoth`) e são ligadas ao cliente pelo CPF escrito na ficha ou
   pelo nome no arquivo; as que sobram são ligadas à mão pela busca de clientes.
+- Etapa 10: revisão final com a situação de cada etapa. Obrigatório para concluir: dados com telefone ou
+  WhatsApp, horário de funcionamento, uma sala, um profissional e um serviço. O resto (jornada, cadastro facial,
+  quem faz cada serviço, comissões, WhatsApp, pagamentos, fichas sem cliente) aparece como recomendação, com link
+  para resolver. Concluir grava a data e libera a área da agenda.
 - Clientes (`/clientes`): busca por nome, CPF, telefone, e-mail e texto das fichas, e página do cliente com as
   fichas. Fichas e a busca no texto delas só aparecem para perfis com acesso a dados sensíveis; cada download vai
   para a auditoria. Cadastro e edição manual de clientes chegam com o módulo de clientes.

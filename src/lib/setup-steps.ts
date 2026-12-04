@@ -9,5 +9,5 @@ export const SETUP_STEPS = [
   { n: 7, href: "/setup/whatsapp", title: "WhatsApp", detail: "Conexão com a conta Business verificada" },
   { n: 8, href: "/setup/pagamentos", title: "Pagamentos", detail: "Provedor, chave Pix e sinal" },
   { n: 9, href: "/setup/migracao", title: "Migração de dados", detail: "Planilhas Excel e documentos Word" },
-  { n: 10, href: null, title: "Revisão final", detail: "Libera a agenda" },
+  { n: 10, href: "/setup/revisao", title: "Revisão final", detail: "Libera a agenda" },
 ] as const;

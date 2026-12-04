@@ -81,8 +81,10 @@ export default async function MigracaoPage(
           role="status"
           className="rounded-lg border border-ok/30 bg-ok/10 px-4 py-3 text-sm text-ok"
         >
-          Etapa de migração concluída. A última etapa, a revisão final que
-          libera a agenda, chega na próxima entrega.
+          Etapa de migração concluída.{" "}
+          <Link href="/setup/revisao" className="font-medium underline">
+            Seguir para a revisão final
+          </Link>
         </p>
       )}
 
