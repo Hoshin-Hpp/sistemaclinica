@@ -121,6 +121,18 @@ A proposta completa (escopo, requisitos e roadmap) fica com o responsável pelo 
 
 Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, PostgreSQL com Prisma 7, Zod, Vitest.
 
+## Publicação (Google Cloud Run)
+
+- O `Dockerfile` gera o contêiner: ao iniciar, aplica as migrações pendentes (`prisma migrate deploy`, pela conexão
+  direta `DATABASE_URL_UNPOOLED` quando houver) e sobe o servidor na porta 8080.
+- Cloud Run em `southamerica-east1`, com implantação contínua a partir da branch `main` (Cloud Build com o Dockerfile),
+  acesso público, mínimo de 0 instâncias e 1 GiB de memória.
+- Banco no Neon (região São Paulo): `DATABASE_URL` com a conexão em pool e `DATABASE_URL_UNPOOLED` com a direta.
+- Variáveis no serviço: `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `SESSION_SECRET`, `DATA_KEY`, `APP_URL`, `CRON_SECRET`
+  e `STORAGE_*`.
+- Rotinas agendadas pelo GitHub Actions (`.github/workflows/rotinas.yml`), com os segredos `APP_URL` e `CRON_SECRET`
+  no repositório.
+
 ## Como rodar localmente
 
 Requisitos: Node.js 22 e PostgreSQL 16.
