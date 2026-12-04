@@ -67,6 +67,7 @@ model Clinic {
   importRuns        ImportRun[]
   appointments      Appointment[]
   agendaBlocks      AgendaBlock[]
+  waitlist          WaitlistEntry[]
 }
 
 /// Unidade física de uma clínica (a clínica pode ter uma ou várias).
@@ -265,6 +266,7 @@ model Professional {
   @@index([clinicId])
   appointments    Appointment[]
   agendaBlocks    AgendaBlock[]
+  waitlist        WaitlistEntry[]
 }
 
 /// Foto do profissional (JPEG reduzido no navegador). Vai para o armazenamento de arquivos quando ele existir.
@@ -342,6 +344,7 @@ model Service {
   @@unique([clinicId, name])
   @@index([clinicId])
   appointments    Appointment[]
+  waitlist        WaitlistEntry[]
 }
 
 /// Profissional habilitado a fazer o serviço, com preço diferenciado opcional.
@@ -621,6 +624,7 @@ model Client {
   @@index([clinicId, cpf])
   @@index([clinicId, phone])
   appointments Appointment[]
+  waitlist     WaitlistEntry[]
 }
 
 /// Ficha ou documento em Word anexado ao cliente, com o texto extraído para busca.
@@ -707,6 +711,7 @@ model Appointment {
   @@index([professionalId, startsAt])
   @@index([roomId, startsAt])
   @@index([clientId])
+  attendance AttendanceRecord?
 }
 
 /// Histórico do agendamento: criação, mudanças de status e de horário.
@@ -740,4 +745,44 @@ model AgendaBlock {
   createdAt      DateTime      @default(now())
 
   @@index([clinicId, startsAt])
+}
+
+/// Registro do atendimento (RF-AGE-07): o que foi feito, produtos usados e observações. Dado clínico: acesso restrito.
+model AttendanceRecord {
+  appointmentId String      @id
+  appointment   Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  procedure     String
+  /// [{ name, quantity }]
+  products      Json        @default("[]")
+  notes         String?
+  recordedById  String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+}
+
+/// Lista de espera (RF-AGE-05): cliente que quer um horário que não estava livre.
+model WaitlistEntry {
+  id             String        @id @default(cuid())
+  clinicId       String
+  clinic         Clinic        @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  clientId       String
+  client         Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  serviceId      String
+  service        Service       @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  /// Vazio = qualquer profissional.
+  professionalId String?
+  professional   Professional? @relation(fields: [professionalId], references: [id], onDelete: SetNull)
+  fromDate       DateTime      @db.Date
+  toDate         DateTime      @db.Date
+  /// ANY, MORNING (até 12h), AFTERNOON (12h às 18h) ou EVENING (depois das 18h).
+  period         String        @default("ANY")
+  notes          String?
+  /// WAITING, NOTIFIED, BOOKED ou REMOVED.
+  status         String        @default("WAITING")
+  notifiedAt     DateTime?
+  appointmentId  String?
+  createdById    String?
+  createdAt      DateTime      @default(now())
+
+  @@index([clinicId, status])
 }

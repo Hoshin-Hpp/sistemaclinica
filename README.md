@@ -46,6 +46,14 @@ A proposta completa (escopo, requisitos e roadmap) fica com o responsável pelo 
   - Status: solicitado, confirmado, cliente chegou, em atendimento, concluído, faltou e cancelado (com motivo),
     com histórico de quem mudou. Profissional só marca chegada, início e fim.
   - Bloqueios de agenda por profissional (férias, curso) ou sala (manutenção), avisando agendamentos já marcados.
+  - Remarcar pela tela do agendamento ou arrastando o cartão na agenda do dia (computador), com a mesma
+    conferência de conflitos. O cliente é avisado pelo modelo de confirmação do WhatsApp; sem WhatsApp conectado
+    ou sem modelo aprovado, a tela oferece um link `wa.me` com o texto pronto.
+  - Lista de espera (`/agenda/espera`) por serviço, profissional, período e turno. Quando um horário vaga
+    (cancelamento, falta ou remarcação), a agenda mostra quem da fila cabe nele e, com o modelo
+    `horario_disponivel` aprovado, avisa o primeiro pelo WhatsApp. Agendar a partir da fila dá baixa na entrada.
+  - Registro do atendimento (procedimento, produtos usados e observações), só para perfis com dados sensíveis;
+    o profissional registra os próprios atendimentos. A página do cliente mostra o histórico de atendimentos.
 - Clientes (`/clientes`): busca por nome, CPF, telefone, e-mail e texto das fichas, e página do cliente com as
   fichas. Fichas e a busca no texto delas só aparecem para perfis com acesso a dados sensíveis; cada download vai
   para a auditoria. Cadastro e edição manual de clientes chegam com o módulo de clientes.

@@ -9,7 +9,9 @@ import { can } from "@/lib/permissions";
 import { isValidCpf, onlyDigits } from "@/lib/br";
 import { parsePhone } from "@/lib/migration/fields";
 import { at, conflictFor, roomsFor } from "@/lib/agenda/availability";
-import { agendaAccess, bookAppointment, dayContext, serviceInfo, SlotTaken } from "@/lib/agenda/server";
+import { agendaAccess, bookAppointment, dayContext, moveAppointment, serviceInfo, SlotTaken, waitlistFor, whenText } from "@/lib/agenda/server";
+import { parseProducts, PERIODS } from "@/lib/agenda/waitlist";
+import { notifyClient, type NotifyResult } from "@/lib/whatsapp/notify";
 import { canMove, isStatus, STATUS_LABELS } from "@/lib/agenda/status";
 import type { FormState } from "@/lib/validation";
 
@@ -89,6 +91,9 @@ export async function createAppointment(_state: FormState, formData: FormData): 
       userId: me.user.id,
     });
     await audit({ clinicId: me.clinic.id, userId: me.user.id, action: "create", entity: "Appointment", entityId: appt.id, metadata: { start: start.toISOString() } });
+    if (f("waitlistId")) {
+      await db.waitlistEntry.updateMany({ where: { id: f("waitlistId"), clinicId: me.clinic.id, clientId: client.id }, data: { status: "BOOKED", appointmentId: appt.id } });
+    }
     revalidatePath("/agenda");
     redirect(`/agenda/${appt.id}?novo=1`);
   } catch (e) {
@@ -105,7 +110,7 @@ export async function changeStatus(formData: FormData) {
   const id = String(formData.get("id"));
   const to = String(formData.get("status"));
   const reason = String(formData.get("reason") ?? "").trim().slice(0, 300) || null;
-  const appt = await db.appointment.findFirst({ where: { id, clinicId: me.clinic.id }, select: { id: true, status: true, professionalId: true } });
+  const appt = await db.appointment.findFirst({ where: { id, clinicId: me.clinic.id }, select: { id: true, status: true, professionalId: true, startsAt: true } });
   if (!appt || !isStatus(to) || !isStatus(appt.status)) redirect("/agenda");
   if (access.scope === "own" && appt.professionalId !== access.professionalId) redirect("/agenda");
   if (!canMove(appt.status, to, access.scope)) redirect(`/agenda/${id}?erro=status`);
@@ -115,7 +120,9 @@ export async function changeStatus(formData: FormData) {
   });
   await audit({ clinicId: me.clinic.id, userId: me.user.id, action: "status", entity: "Appointment", entityId: id, metadata: { from: appt.status, to } });
   revalidatePath("/agenda");
-  redirect(`/agenda/${id}?status=${encodeURIComponent(STATUS_LABELS[to])}`);
+  let extra = "";
+  if ((to === "CANCELED" || to === "NO_SHOW") && appt.startsAt > new Date()) extra = await freedSlot(me.clinic.id, appt.startsAt, appt.professionalId);
+  redirect(`/agenda/${id}?status=${encodeURIComponent(STATUS_LABELS[to])}${extra}`);
 }
 
 export async function createBlock(_state: FormState, formData: FormData): Promise<FormState> {
@@ -164,4 +171,155 @@ export async function deleteBlock(formData: FormData) {
   const res = await db.agendaBlock.deleteMany({ where: { id, clinicId: me.clinic.id } });
   if (res.count) await audit({ clinicId: me.clinic.id, userId: me.user.id, action: "delete", entity: "AgendaBlock", entityId: id });
   revalidatePath("/agenda");
+}
+
+/**
+ * Horário que vagou (cancelamento, falta antecipada ou remarcação): procura quem da lista de espera cabe.
+ * Com o modelo "horário disponível" aprovado, já avisa o primeiro da fila pelo WhatsApp.
+ * Devolve parâmetros de URL para a tela mostrar o resultado.
+ */
+async function freedSlot(clinicId: string, start: Date, professionalId: string) {
+  const fits = await waitlistFor(clinicId, { start, professionalId });
+  if (!fits.length) return "";
+  const first = fits.find((f) => f.status === "WAITING");
+  let notified = "";
+  if (first) {
+    const clinic = await db.clinic.findUniqueOrThrow({ where: { id: clinicId }, select: { name: true } });
+    const res = await notifyClient(clinicId, first.client.phone, "horario_disponivel", [first.client.name.split(" ")[0], first.service.name.toLowerCase(), clinic.name, whenText(start)]);
+    if (res.sent) {
+      await db.waitlistEntry.update({ where: { id: first.id }, data: { status: "NOTIFIED", notifiedAt: new Date() } });
+      notified = `&avisado=${encodeURIComponent(first.client.name)}`;
+    }
+  }
+  return `&vaga=${encodeURIComponent(start.toISOString())}&vp=${professionalId}&espera=${fits.length}${notified}`;
+}
+
+async function sendReschedule(clinicId: string, updated: { startsAt: Date; client: { name: string; phone: string | null }; service: { name: string } }): Promise<NotifyResult> {
+  const clinic = await db.clinic.findUniqueOrThrow({ where: { id: clinicId }, select: { name: true } });
+  return notifyClient(clinicId, updated.client.phone, "confirmacao_agendamento", [updated.client.name.split(" ")[0], updated.service.name.toLowerCase(), clinic.name, whenText(updated.startsAt)]);
+}
+
+/** Remarcação pela tela do agendamento (horário sugerido ou digitado). */
+export async function rescheduleAppointment(_state: FormState, formData: FormData): Promise<FormState> {
+  const me = await desk();
+  const f = (k: string) => String(formData.get(k) ?? "").trim();
+  const values = { manualTime: f("manualTime"), manualProfessional: f("manualProfessional") };
+  const id = f("id");
+  const date = f("date");
+  const [slotTime, slotProfessional, slotRoom] = f("slot").split("|");
+  const time = values.manualTime || slotTime || "";
+  if (!DATE.test(date) || !TIME.test(time)) return { message: "Escolha um horário livre ou digite o novo horário.", values };
+  const start = at(date, time);
+  if (start.getTime() < Date.now() - 5 * 60000) return { message: "Esse horário já passou.", values };
+  let result;
+  try {
+    result = await moveAppointment({
+      clinicId: me.clinic.id,
+      id,
+      date,
+      start,
+      professionalId: values.manualTime ? values.manualProfessional : slotProfessional,
+      roomId: values.manualTime ? null : slotRoom,
+      userId: me.user.id,
+    });
+  } catch (e) {
+    if (e instanceof SlotTaken) return { message: `Horário indisponível: ${e.message}`, values };
+    throw e;
+  }
+  await audit({ clinicId: me.clinic.id, userId: me.user.id, action: "reschedule", entity: "Appointment", entityId: id, metadata: { from: result.before.start.toISOString(), to: start.toISOString() } });
+  const notice = await sendReschedule(me.clinic.id, result.updated);
+  const extra = result.before.start > new Date() ? await freedSlot(me.clinic.id, result.before.start, result.before.professionalId) : "";
+  revalidatePath("/agenda");
+  redirect(`/agenda/${id}?remarcado=1&aviso=${notice.sent ? "enviado" : encodeURIComponent(notice.reason)}${extra}`);
+}
+
+/** Remarcação arrastando o cartão na agenda do dia. */
+export async function dragMove(id: string, date: string, time: string, professionalId: string): Promise<{ ok: boolean; message: string; link?: string | null; waitlist?: string }> {
+  const me = await desk();
+  if (!DATE.test(date) || !TIME.test(time)) return { ok: false, message: "Horário inválido." };
+  const start = at(date, time);
+  if (start.getTime() < Date.now() - 5 * 60000) return { ok: false, message: "Esse horário já passou." };
+  let result;
+  try {
+    result = await moveAppointment({ clinicId: me.clinic.id, id, date, start, professionalId, userId: me.user.id });
+  } catch (e) {
+    if (e instanceof SlotTaken) return { ok: false, message: `Não deu para mover: ${e.message}` };
+    throw e;
+  }
+  await audit({ clinicId: me.clinic.id, userId: me.user.id, action: "reschedule", entity: "Appointment", entityId: id, metadata: { from: result.before.start.toISOString(), to: start.toISOString(), via: "drag" } });
+  const notice = await sendReschedule(me.clinic.id, result.updated);
+  const extra = result.before.start > new Date() ? await freedSlot(me.clinic.id, result.before.start, result.before.professionalId) : "";
+  revalidatePath("/agenda");
+  const who = result.updated.client.name;
+  return {
+    ok: true,
+    message: `${who} remarcado(a) para ${whenText(start)}. ${notice.sent ? "Cliente avisado(a) pelo WhatsApp." : `Aviso não enviado: ${notice.reason}`}`,
+    link: notice.sent ? null : notice.link,
+    waitlist: extra ? `/agenda/espera?${extra.slice(1)}` : undefined,
+  };
+}
+
+/** Registro do atendimento: só quem vê dados sensíveis, e o profissional só nos próprios atendimentos. */
+export async function saveAttendance(_state: FormState, formData: FormData): Promise<FormState> {
+  const me = await getCurrentMember();
+  if (!me || !can(me.role, "clients:sensitive")) throw new Error("Sem permissão para registrar atendimento.");
+  const access = await agendaAccess(me);
+  const f = (k: string) => String(formData.get(k) ?? "");
+  const values = { procedure: f("procedure"), products: f("products"), notes: f("notes") };
+  const appt = await db.appointment.findFirst({ where: { id: f("id"), clinicId: me.clinic.id }, select: { id: true, status: true, professionalId: true } });
+  if (!appt || !access || (access.scope === "own" && appt.professionalId !== access.professionalId)) return { message: "Agendamento não encontrado.", values };
+  if (appt.status !== "IN_PROGRESS" && appt.status !== "DONE") return { message: "Registre o atendimento depois de iniciá-lo.", values };
+  const procedure = values.procedure.trim();
+  if (procedure.length < 3) return { errors: { procedure: ["Descreva o procedimento feito."] }, values };
+  const data = { procedure: procedure.slice(0, 4000), products: parseProducts(values.products), notes: values.notes.trim().slice(0, 4000) || null, recordedById: me.user.id };
+  await db.attendanceRecord.upsert({ where: { appointmentId: appt.id }, update: data, create: { ...data, appointmentId: appt.id } });
+  await audit({ clinicId: me.clinic.id, userId: me.user.id, action: "save", entity: "AttendanceRecord", entityId: appt.id });
+  revalidatePath(`/agenda/${appt.id}`);
+  return { ok: true, message: "Registro do atendimento salvo.", values };
+}
+
+/** Coloca o cliente na lista de espera. */
+export async function addToWaitlist(_state: FormState, formData: FormData): Promise<FormState> {
+  const me = await desk();
+  const f = (k: string) => String(formData.get(k) ?? "").trim();
+  const values = Object.fromEntries(["clientId", "serviceId", "professionalId", "fromDate", "toDate", "period", "notes"].map((k) => [k, f(k)]));
+  const errors: Record<string, string[]> = {};
+  const [client, service] = await Promise.all([
+    db.client.findFirst({ where: { id: values.clientId, clinicId: me.clinic.id }, select: { id: true } }),
+    db.service.findFirst({ where: { id: values.serviceId, clinicId: me.clinic.id, active: true }, select: { id: true } }),
+  ]);
+  if (!client) errors.clientId = ["Escolha o cliente."];
+  if (!service) errors.serviceId = ["Escolha o serviço."];
+  if (values.professionalId && !(await db.professional.count({ where: { id: values.professionalId, clinicId: me.clinic.id } }))) errors.professionalId = ["Profissional inválido."];
+  if (!DATE.test(values.fromDate)) errors.fromDate = ["Informe a partir de quando."];
+  if (!DATE.test(values.toDate)) errors.toDate = ["Informe até quando."];
+  else if (values.toDate < values.fromDate) errors.toDate = ["O fim precisa ser depois do início."];
+  if (!(values.period in PERIODS)) errors.period = ["Escolha o turno."];
+  if (Object.keys(errors).length) return { errors, values };
+  const entry = await db.waitlistEntry.create({
+    data: {
+      clinicId: me.clinic.id,
+      clientId: values.clientId,
+      serviceId: values.serviceId,
+      professionalId: values.professionalId || null,
+      fromDate: new Date(`${values.fromDate}T00:00:00Z`),
+      toDate: new Date(`${values.toDate}T00:00:00Z`),
+      period: values.period,
+      notes: values.notes.slice(0, 300) || null,
+      createdById: me.user.id,
+    },
+    select: { id: true },
+  });
+  await audit({ clinicId: me.clinic.id, userId: me.user.id, action: "create", entity: "WaitlistEntry", entityId: entry.id });
+  revalidatePath("/agenda/espera");
+  redirect("/agenda/espera?incluido=1");
+}
+
+export async function setWaitlistStatus(formData: FormData) {
+  const me = await desk();
+  const id = String(formData.get("id"));
+  const status = String(formData.get("status"));
+  if (!["WAITING", "NOTIFIED", "REMOVED"].includes(status)) return;
+  await db.waitlistEntry.updateMany({ where: { id, clinicId: me.clinic.id }, data: { status, notifiedAt: status === "NOTIFIED" ? new Date() : undefined } });
+  revalidatePath("/agenda/espera");
 }

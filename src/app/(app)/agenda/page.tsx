@@ -8,6 +8,7 @@ import { can } from "@/lib/permissions";
 import { addDays, formatTime, localDate, weekStart } from "@/lib/time-clock";
 import { at, weekday } from "@/lib/agenda/availability";
 import { agendaAccess } from "@/lib/agenda/server";
+import { DragArea } from "./drag-area";
 import { STATUS_LABELS, STATUS_STYLES, type Status } from "@/lib/agenda/status";
 import type { Prisma } from "@/generated/prisma/client";
 
@@ -113,13 +114,16 @@ export default async function AgendaPage(props: PageProps<"/agenda">) {
           <p className="mt-1 text-sm text-ink-soft first-letter:uppercase">{title}</p>
         </div>
         {deskUser && (
-          <div className="flex gap-2">
-            <Link href="/agenda/bloqueios" className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border border-line px-4 text-sm font-medium hover:bg-subtle sm:flex-none">
+          <div className="grid grid-cols-2 gap-2 sm:flex">
+            <Link href="/agenda/espera" className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border border-line px-3 text-sm font-medium hover:bg-subtle sm:flex-none">
+              Lista de espera
+            </Link>
+            <Link href="/agenda/bloqueios" className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border border-line px-3 text-sm font-medium hover:bg-subtle sm:flex-none">
               Bloqueios
             </Link>
             <Link
               href={`/agenda/novo?data=${date < today ? today : date}${filter.p ? `&profissional=${filter.p}` : ""}${filter.s ? `&servico=${filter.s}` : ""}`}
-              className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg bg-brand-600 px-4 text-sm font-medium text-white hover:bg-brand-700 sm:flex-none"
+              className="col-span-2 inline-flex min-h-11 items-center justify-center rounded-lg bg-brand-600 px-4 text-sm font-medium text-white hover:bg-brand-700"
             >
               Novo agendamento
             </Link>
@@ -206,7 +210,12 @@ export default async function AgendaPage(props: PageProps<"/agenda">) {
         </form>
       </div>
 
-      {view === "dia" && <DayView date={date} appointments={appointments} professionals={professionals} clinicId={me.clinic.id} />}
+      {view === "dia" && (
+        <DragArea date={date} enabled={deskUser && date >= today} pxPerMin={PX_PER_MIN}>
+          {deskUser && date >= today && <p className="mb-2 hidden text-xs text-ink-soft md:block">Arraste um cartão para outro horário ou profissional para remarcar.</p>}
+          <DayView date={date} appointments={appointments} professionals={professionals} clinicId={me.clinic.id} />
+        </DragArea>
+      )}
       {view === "semana" && <WeekView from={from} appointments={appointments} link={link} today={today} />}
       {view === "mes" && <MonthView from={from} to={to} month={date.slice(0, 7)} appointments={appointments} link={link} today={today} />}
     </div>
@@ -281,7 +290,12 @@ async function DayView({ date, appointments, professionals, clinicId }: { date: 
                 <div className="sticky top-0 z-10 flex h-11 items-center border-b border-line bg-surface px-3 text-sm font-medium">
                   <span className="truncate">{p.name}</span>
                 </div>
-                <div className="relative" style={{ height, backgroundImage: `repeating-linear-gradient(to bottom, var(--line) 0 1px, transparent 1px ${60 * PX_PER_MIN}px)` }}>
+                <div
+                  className="relative"
+                  data-drop-pro={p.id}
+                  data-drop-start={start}
+                  style={{ height, backgroundImage: `repeating-linear-gradient(to bottom, var(--line) 0 1px, transparent 1px ${60 * PX_PER_MIN}px)` }}
+                >
                   {off.filter(([a, b]) => b > a).map(([a, b, label], i) => (
                     <div
                       key={i}
@@ -298,6 +312,9 @@ async function DayView({ date, appointments, professionals, clinicId }: { date: 
                       <Link
                         key={a.id}
                         href={`/agenda/${a.id}`}
+                        data-appt={a.id}
+                        data-movable={a.status === "REQUESTED" || a.status === "CONFIRMED" ? "1" : "0"}
+                        draggable={a.status === "REQUESTED" || a.status === "CONFIRMED"}
                         className={`absolute inset-x-1 overflow-hidden rounded-md border-l-4 border px-2 py-1 text-xs hover:z-10 hover:shadow ${STATUS_STYLES[a.status as Status]}`}
                         style={{ top, height: h }}
                         title={`${formatTime(a.startsAt)} ${a.client.name}, ${a.service.name} (${STATUS_LABELS[a.status as Status]})`}
