@@ -310,8 +310,14 @@ export default async function AgendamentoPage(props: PageProps<"/agenda/[id]">) 
             <li key={e.id} className="flex flex-col sm:flex-row sm:gap-3">
               <span className="w-36 shrink-0 text-ink-soft">{stamp.format(e.createdAt)}</span>
               <span className="min-w-0 break-words">
-                {e.kind === "CREATED" ? `Criado como ${STATUS_LABELS[e.status as Status]?.toLowerCase()}` : e.kind === "RESCHEDULED" ? "Remarcado" : `${STATUS_LABELS[e.status as Status]}`}
-                {e.note ? ` (${e.note})` : ""}
+                {e.kind === "NOTE"
+                  ? e.note
+                  : e.kind === "CREATED"
+                    ? `Criado como ${STATUS_LABELS[e.status as Status]?.toLowerCase()}`
+                    : e.kind === "RESCHEDULED"
+                      ? "Remarcado"
+                      : `${STATUS_LABELS[e.status as Status]}`}
+                {e.note && e.kind !== "NOTE" ? ` (${e.note})` : ""}
                 {e.userId ? ` · ${users.find((u) => u.id === e.userId)?.name ?? ""}` : ""}
               </span>
             </li>

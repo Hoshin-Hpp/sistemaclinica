@@ -78,3 +78,11 @@ export function sendTemplate(token: string, phoneNumberId: string, to: string, n
     },
   });
 }
+
+/** Mensagem de texto livre: só vale dentro da janela de 24 h aberta pela última mensagem do cliente. */
+export function sendText(token: string, phoneNumberId: string, to: string, text: string) {
+  return call<{ messages?: { id: string }[] }>(token, `${encodeURIComponent(phoneNumberId)}/messages`, {
+    method: "POST",
+    body: { messaging_product: "whatsapp", to, type: "text", text: { body: text, preview_url: false } },
+  });
+}

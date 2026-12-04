@@ -74,6 +74,14 @@ A proposta completa (escopo, requisitos e roadmap) fica com o responsável pelo 
   - Pacotes: vendidos pela página do cliente (vai ao caixa). O cliente vê o saldo por serviço e a validade. No novo
     agendamento, a sessão pode sair do pacote (sem custo, conferindo saldo e validade) e repetir toda semana ou a cada
     2, 3 ou 4 semanas, até 12 sessões; datas sem horário livre são puladas e listadas.
+- WhatsApp:
+  - Lembrete 24 h antes com o modelo `lembrete_agendamento` (botões Confirmar, Remarcar e Cancelar), enviado pela rotina
+    de hora em hora `/api/cron/lembretes` (cron da Vercel em `vercel.json`, protegido por `CRON_SECRET`). Confirmar
+    confirma o agendamento, Cancelar cancela, Remarcar avisa a recepção; o cliente recebe uma resposta automática.
+  - Lembretes (`/agenda/lembretes`): hoje, amanhã e depois, com quem já recebeu e o que respondeu. Sem WhatsApp
+    conectado ou com o modelo em análise, abre o WhatsApp do aparelho com o texto pronto e marca como enviado.
+  - Conversas (`/conversas`): mensagens recebidas por cliente, com não lidas, ligação com o cadastro e os próximos
+    horários, e resposta escrita pela recepção dentro da janela de 24 h da Meta.
 - Clientes (`/clientes`): busca por nome, CPF, telefone, e-mail e texto das fichas, e página do cliente com as
   fichas. Fichas e a busca no texto delas só aparecem para perfis com acesso a dados sensíveis; cada download vai
   para a auditoria. Cadastro e edição manual de clientes chegam com o módulo de clientes.

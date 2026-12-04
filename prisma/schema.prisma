@@ -544,21 +544,29 @@ model WhatsAppTemplate {
 
 /// Mensagem recebida ou enviada pelo WhatsApp.
 model WhatsAppMessage {
-  id          String   @id @default(cuid())
-  clinicId    String
-  clinic      Clinic   @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  id            String    @id @default(cuid())
+  clinicId      String
+  clinic        Clinic    @relation(fields: [clinicId], references: [id], onDelete: Cascade)
   /// IN = do cliente para a clínica; OUT = da clínica para o cliente.
-  direction   String
-  waMessageId String   @unique
+  direction     String
+  waMessageId   String    @unique
   /// Telefone do cliente, só dígitos com DDI (ex.: 5511999998888).
-  contact     String
-  contactName String?
-  type        String
-  body        String?
+  contact       String
+  contactName   String?
+  type          String
+  body          String?
   /// Situação de entrega das mensagens enviadas: sent, delivered, read, failed.
-  status      String?
-  sentAt      DateTime
-  createdAt   DateTime @default(now())
+  status        String?
+  sentAt        DateTime
+  /// Agendamento a que a mensagem se refere (lembrete enviado e a resposta a ele).
+  appointmentId String?
+  /// Mensagem da clínica que o cliente respondeu (botão do lembrete).
+  contextId     String?
+  /// Quando a recepção leu a mensagem recebida.
+  readAt        DateTime?
+  /// Quem da equipe enviou a resposta escrita.
+  userId        String?
+  createdAt     DateTime  @default(now())
 
   @@index([clinicId, sentAt])
   @@index([clinicId, contact])
@@ -721,6 +729,10 @@ model Appointment {
   /// Sessão usada de um pacote do cliente (o atendimento sai sem custo).
   clientPackageId String?
   clientPackage   ClientPackage?     @relation(fields: [clientPackageId], references: [id], onDelete: SetNull)
+  /// Quando o lembrete de 24 h foi enviado (pelo sistema ou pela recepção).
+  reminderSentAt  DateTime?
+  /// Resposta do cliente ao lembrete: CONFIRMED, RESCHEDULE ou CANCELED.
+  reminderReply   String?
 
   @@index([clinicId, startsAt])
   @@index([professionalId, startsAt])

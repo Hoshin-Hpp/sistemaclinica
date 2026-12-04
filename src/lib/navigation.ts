@@ -6,6 +6,7 @@ const ITEMS: (NavItem & { permission?: Permission | Permission[] })[] = [
   { href: "/painel", label: "Painel" },
   { href: "/agenda", label: "Agenda", permission: ["agenda:all", "agenda:own"] },
   { href: "/clientes", label: "Clientes", permission: "clients:basic" },
+  { href: "/conversas", label: "Conversas", permission: "agenda:all" },
   { href: "/caixa", label: "Caixa", permission: "cash:operate" },
   { href: "/financeiro", label: "Financeiro", permission: "finance:view", soon: true },
   { href: "/ponto", label: "Ponto", permission: "timeclock:kiosk" },
