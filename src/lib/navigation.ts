@@ -2,9 +2,9 @@ import { can, type Permission, type Role } from "./permissions";
 
 export type NavItem = { href: string; label: string; soon?: boolean };
 
-const ITEMS: (NavItem & { permission?: Permission })[] = [
+const ITEMS: (NavItem & { permission?: Permission | Permission[] })[] = [
   { href: "/painel", label: "Painel" },
-  { href: "/agenda", label: "Agenda", soon: true },
+  { href: "/agenda", label: "Agenda", permission: ["agenda:all", "agenda:own"] },
   { href: "/clientes", label: "Clientes", permission: "clients:basic" },
   { href: "/caixa", label: "Caixa", permission: "cash:operate", soon: true },
   { href: "/financeiro", label: "Financeiro", permission: "finance:view", soon: true },
@@ -16,7 +16,7 @@ const ITEMS: (NavItem & { permission?: Permission })[] = [
 
 /** Itens de menu que o perfil pode ver. */
 export function navFor(role: Role): NavItem[] {
-  return ITEMS.filter((item) => !item.permission || can(role, item.permission)).map(({ href, label, soon }) => ({
+  return ITEMS.filter((item) => !item.permission || [item.permission].flat().some((p) => can(role, p))).map(({ href, label, soon }) => ({
     href,
     label,
     soon,

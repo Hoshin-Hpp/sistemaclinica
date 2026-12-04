@@ -37,6 +37,15 @@ A proposta completa (escopo, requisitos e roadmap) fica com o responsável pelo 
   WhatsApp, horário de funcionamento, uma sala, um profissional e um serviço. O resto (jornada, cadastro facial,
   quem faz cada serviço, comissões, WhatsApp, pagamentos, fichas sem cliente) aparece como recomendação, com link
   para resolver. Concluir grava a data e libera a área da agenda.
+- Agenda (`/agenda`), liberada quando o setup é concluído:
+  - Visão por dia (uma coluna por profissional, com almoço, folga e bloqueios), semana e mês, com filtros por
+    profissional, sala e serviço. O profissional vê só a própria agenda.
+  - Novo agendamento com busca ou cadastro rápido do cliente e horários livres calculados a partir do horário da
+    clínica, feriados, jornada com almoço, bloqueios, capacidade da sala, equipamento e preparo da sala. Encaixe em
+    horário digitado passa pela mesma conferência, e a reserva é gravada numa transação travada por clínica.
+  - Status: solicitado, confirmado, cliente chegou, em atendimento, concluído, faltou e cancelado (com motivo),
+    com histórico de quem mudou. Profissional só marca chegada, início e fim.
+  - Bloqueios de agenda por profissional (férias, curso) ou sala (manutenção), avisando agendamentos já marcados.
 - Clientes (`/clientes`): busca por nome, CPF, telefone, e-mail e texto das fichas, e página do cliente com as
   fichas. Fichas e a busca no texto delas só aparecem para perfis com acesso a dados sensíveis; cada download vai
   para a auditoria. Cadastro e edição manual de clientes chegam com o módulo de clientes.
