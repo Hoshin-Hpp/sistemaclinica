@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Card } from "@/components/ui";
+import { Button, Card } from "@/components/ui";
+import { releaseToBot } from "../actions";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/dal";
 import { formatPhone } from "@/lib/br";
@@ -34,6 +35,11 @@ export default async function ConversaPage(props: PageProps<"/conversas/[contact
   const users = await db.user.findMany({ where: { id: { in: messages.map((m) => m.userId).filter((x): x is string => !!x) } }, select: { id: true, name: true } });
   const lastIn = [...messages].reverse().find((m) => m.direction === "IN");
   const open = !!lastIn && now.getTime() - lastIn.sentAt.getTime() <= WINDOW_MS;
+  const [conv, account] = await Promise.all([
+    db.whatsAppConversation.findUnique({ where: { clinicId_contact: { clinicId: me.clinic.id, contact } }, select: { handoffAt: true } }),
+    db.whatsAppAccount.findUnique({ where: { clinicId: me.clinic.id }, select: { botEnabled: true } }),
+  ]);
+  const withDesk = !!conv?.handoffAt && now.getTime() - conv.handoffAt.getTime() < 12 * 3600_000;
   const name = client?.name ?? messages.find((m) => m.contactName)?.contactName ?? formatPhone(localPhone(contact));
 
   return (
@@ -92,6 +98,15 @@ export default async function ConversaPage(props: PageProps<"/conversas/[contact
           ))}
         </ol>
       </Card>
+      {account?.botEnabled && withDesk && (
+        <form action={releaseToBot} className="flex flex-col gap-2 rounded-lg border border-line bg-subtle px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+          <input type="hidden" name="contact" value={contact} />
+          <p>Conversa com a recepção: o robô não responde este cliente até {stamp.format(new Date(conv!.handoffAt!.getTime() + 12 * 3600_000))}.</p>
+          <Button type="submit" variant="secondary" className="shrink-0">
+            Devolver ao robô
+          </Button>
+        </form>
+      )}
       <Card>
         {!open && (
           <p className="mb-3 text-sm text-ink-soft">

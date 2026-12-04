@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { decryptSecret } from "@/lib/crypto";
 import { parseWebhook, validSignature } from "@/lib/whatsapp/webhook";
 import { handleReminderReply } from "@/lib/whatsapp/reminders";
+import { handleBot } from "@/lib/whatsapp/bot";
 
 // Endereço de webhook informado à Meta: /api/whatsapp/webhook
 // GET: a Meta confirma o endereço com o token de verificação da clínica.
@@ -44,7 +45,12 @@ export async function POST(req: Request) {
     await db.whatsAppMessage.create({
       data: { clinicId: acc.clinicId, direction: "IN", waMessageId: m.waMessageId, contact: m.from, contactName: m.name, type: m.type, body: m.body, sentAt: m.sentAt, contextId: m.contextId },
     });
-    await handleReminderReply(acc.clinicId, m).catch((e) => console.error("Resposta ao lembrete", e));
+    try {
+      // Resposta ao lembrete tem prioridade; o resto vai para o robô de agendamento (se estiver ligado).
+      if (!(await handleReminderReply(acc.clinicId, m))) await handleBot(acc.clinicId, m);
+    } catch (e) {
+      console.error("WhatsApp: resposta automática", e);
+    }
   }
   for (const s of statuses) {
     await db.whatsAppMessage.updateMany({ where: { clinicId: acc.clinicId, waMessageId: s.waMessageId, direction: "OUT" }, data: { status: s.status } });

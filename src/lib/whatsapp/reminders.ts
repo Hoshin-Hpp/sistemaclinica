@@ -59,10 +59,11 @@ const ANSWERS: Record<string, string> = {
 /** Resposta do cliente ao lembrete: confirma, cancela ou avisa a recepção, e responde ao cliente. */
 export async function handleReminderReply(clinicId: string, m: Incoming) {
   const kind = replyKind(m.body);
-  if (!kind) return null;
+  // Botões e listas do robô (respostas interativas) não são resposta ao lembrete.
+  if (!kind || m.replyId) return null;
   // Pelo botão, a Meta informa a mensagem respondida; sem ela, vale o último lembrete enviado ao número nas últimas 48 h.
   const origin = m.contextId
-    ? await db.whatsAppMessage.findFirst({ where: { clinicId, waMessageId: m.contextId, direction: "OUT" }, select: { appointmentId: true } })
+    ? await db.whatsAppMessage.findFirst({ where: { clinicId, waMessageId: m.contextId, direction: "OUT", type: "template" }, select: { appointmentId: true } })
     : await db.whatsAppMessage.findFirst({
         where: { clinicId, contact: m.from, direction: "OUT", type: "template", appointmentId: { not: null }, sentAt: { gte: new Date(Date.now() - 48 * 3600_000) } },
         orderBy: { sentAt: "desc" },

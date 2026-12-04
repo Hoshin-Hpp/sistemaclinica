@@ -82,6 +82,11 @@ A proposta completa (escopo, requisitos e roadmap) fica com o responsável pelo 
     conectado ou com o modelo em análise, abre o WhatsApp do aparelho com o texto pronto e marca como enviado.
   - Conversas (`/conversas`): mensagens recebidas por cliente, com não lidas, ligação com o cadastro e os próximos
     horários, e resposta escrita pela recepção dentro da janela de 24 h da Meta.
+  - Robô de agendamento (liga e desliga em Conversas, pela gestão): responde quem escreve com menu, serviços, dias
+    e horários livres (listas e botões do WhatsApp), cadastra o cliente novo pelo nome e reserva com origem WhatsApp.
+    Com sinal no setup, a reserva fica solicitada e o robô manda o Pix copia e cola (com provedor) ou passa para a
+    recepção; sem pagamento no prazo de "segura o horário", a rotina `/api/cron/sinais` (a cada 15 min) cancela e
+    libera o horário. "Falar com a recepção", ou uma resposta da recepção, deixa o robô quieto por 12 h na conversa.
 - Clientes (`/clientes`): busca por nome, CPF, telefone, e-mail e texto das fichas, e página do cliente com as
   fichas. Fichas e a busca no texto delas só aparecem para perfis com acesso a dados sensíveis; cada download vai
   para a auditoria. Cadastro e edição manual de clientes chegam com o módulo de clientes.

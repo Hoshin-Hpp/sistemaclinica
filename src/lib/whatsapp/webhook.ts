@@ -15,7 +15,7 @@ export function validSignature(rawBody: string, header: string | null, appSecret
   return given.length === expected.length && timingSafeEqual(given, expected);
 }
 
-export type Incoming = { phoneNumberId: string; waMessageId: string; from: string; name?: string; type: string; body: string | null; sentAt: Date; contextId: string | null };
+export type Incoming = { phoneNumberId: string; waMessageId: string; from: string; name?: string; type: string; body: string | null; sentAt: Date; contextId: string | null; replyId: string | null };
 export type StatusUpdate = { phoneNumberId: string; waMessageId: string; status: string; at: Date };
 
 type Payload = {
@@ -33,8 +33,8 @@ type Payload = {
           type?: string;
           context?: { id?: string };
           text?: { body?: string };
-          button?: { text?: string };
-          interactive?: { button_reply?: { title?: string }; list_reply?: { title?: string } };
+          button?: { text?: string; payload?: string };
+          interactive?: { button_reply?: { id?: string; title?: string }; list_reply?: { id?: string; title?: string } };
           image?: { caption?: string };
           document?: { caption?: string; filename?: string };
         }[];
@@ -80,6 +80,7 @@ export function parseWebhook(json: unknown) {
           body: body?.slice(0, 4096) ?? null,
           sentAt: when(m.timestamp),
           contextId: m.context?.id ?? null,
+          replyId: m.interactive?.button_reply?.id ?? m.interactive?.list_reply?.id ?? null,
         });
       }
       for (const s of v.statuses ?? []) {

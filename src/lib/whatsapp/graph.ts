@@ -86,3 +86,15 @@ export function sendText(token: string, phoneNumberId: string, to: string, text:
     body: { messaging_product: "whatsapp", to, type: "text", text: { body: text, preview_url: false } },
   });
 }
+
+export type Interactive =
+  | { type: "button"; body: { text: string }; action: { buttons: { type: "reply"; reply: { id: string; title: string } }[] } }
+  | { type: "list"; body: { text: string }; action: { button: string; sections: { title: string; rows: { id: string; title: string; description?: string }[] }[] } };
+
+/** Botões (até 3) ou lista (até 10 linhas), também só dentro da janela de 24 h. */
+export function sendInteractive(token: string, phoneNumberId: string, to: string, interactive: Interactive) {
+  return call<{ messages?: { id: string }[] }>(token, `${encodeURIComponent(phoneNumberId)}/messages`, {
+    method: "POST",
+    body: { messaging_product: "whatsapp", to, type: "interactive", interactive },
+  });
+}

@@ -5,7 +5,9 @@ import { decryptSecret } from "../crypto";
 import { reais } from "../cash";
 import type { Prisma } from "@/generated/prisma/client";
 import { ProviderError } from "./providers";
-import { createPixCharge, fetchPixCharge, type ProviderAuth } from "./pix-charge";
+import { cancelPixCharge, createPixCharge, fetchPixCharge, type ProviderAuth } from "./pix-charge";
+import { replyText, waNumber } from "../whatsapp/notify";
+import { whenText } from "../agenda/server";
 
 type Tx = Prisma.TransactionClient;
 
@@ -54,7 +56,7 @@ export async function startPixCharge(input: {
   discountCents: number;
   description: string;
   expiresAt: Date;
-  userId: string;
+  userId: string | null;
 }) {
   const auth = await providerAuth(input.clinicId);
   if (!auth) throw new ProviderError("Conecte o Asaas ou o Mercado Pago em Setup > Pagamentos para gerar cobranças Pix com baixa automática.");
@@ -77,7 +79,8 @@ export async function startPixCharge(input: {
       description: input.description.slice(0, 200),
       copyPaste: created.copyPaste,
       qrImage: created.qrImage,
-      expiresAt: created.expiresAt,
+      // O prazo que vale é o menor: o do provedor (o Asaas vence no fim do dia) ou o pedido (ex.: 15 minutos do WhatsApp).
+      expiresAt: new Date(Math.min(created.expiresAt.getTime(), input.expiresAt.getTime())),
       clientId: client.id,
       appointmentId: input.appointmentId,
       packageId: input.packageId,
@@ -128,6 +131,7 @@ export async function settlePixCharge(chargeId: string) {
     }
     return { paymentId: payment.id, fresh: true, c, number: payment.number };
   });
+  if (result?.fresh && result.c.purpose === "DEPOSIT" && result.c.appointmentId) await tellClient(result.c.appointmentId, "paid");
   if (result?.fresh) {
     await audit({ clinicId: result.c.clinicId, userId: null, action: "settle", entity: "PixCharge", entityId: result.c.id, metadata: { paymentId: result.paymentId, number: result.number ?? null } });
   }
@@ -146,10 +150,64 @@ export async function syncPixCharge(chargeId: string) {
     await settlePixCharge(c.id);
     return "PAID";
   }
-  if (status === "CANCELED" || status === "EXPIRED" || (status === "PENDING" && c.expiresAt.getTime() < Date.now() - 5 * 60_000)) {
+  if (status === "CANCELED" || status === "EXPIRED" || (status === "PENDING" && c.expiresAt.getTime() < Date.now())) {
     const next = status === "CANCELED" ? "CANCELED" : "EXPIRED";
-    await db.pixCharge.updateMany({ where: { id: c.id, status: "PENDING" }, data: { status: next } });
+    const changed = await db.pixCharge.updateMany({ where: { id: c.id, status: "PENDING" }, data: { status: next } });
+    // Vencida no nosso prazo mas ainda aberta no provedor: cancela lá para o cliente não pagar depois.
+    if (changed.count && status === "PENDING") await cancelPixCharge(auth, c.providerId).catch(() => null);
+    if (changed.count) await releaseHold(c.id);
     return next;
   }
   return "PENDING";
+}
+
+/** Avisa pelo WhatsApp o cliente que reservou pelo robô (dentro da janela de 24 h). */
+async function tellClient(appointmentId: string, what: "paid" | "released") {
+  const a = await db.appointment.findUnique({ where: { id: appointmentId }, select: { clinicId: true, source: true, startsAt: true, client: { select: { phone: true } }, service: { select: { name: true } } } });
+  const to = waNumber(a?.client.phone ?? null);
+  if (!a || a.source !== "WHATSAPP" || !to) return;
+  const text =
+    what === "paid"
+      ? `Sinal recebido! Seu horário de ${a.service.name}, ${whenText(a.startsAt)}, está confirmado. Você vai receber um lembrete um dia antes.`
+      : `O prazo para pagar o sinal acabou e o horário de ${a.service.name}, ${whenText(a.startsAt)}, foi liberado. Se ainda quiser, é só escrever "agendar".`;
+  await replyText(a.clinicId, to, text, { appointmentId }).catch(() => null);
+}
+
+/** Pedido do WhatsApp sem sinal pago no prazo: cancela o agendamento e libera o horário. */
+export async function releaseHold(chargeId: string) {
+  const c = await db.pixCharge.findUnique({ where: { id: chargeId }, select: { purpose: true, appointmentId: true } });
+  if (c?.purpose !== "DEPOSIT" || !c.appointmentId) return false;
+  return cancelUnpaidRequest(c.appointmentId);
+}
+
+export async function cancelUnpaidRequest(appointmentId: string) {
+  const a = await db.appointment.findUnique({ where: { id: appointmentId }, select: { id: true, clinicId: true, status: true, source: true, payments: { where: { kind: "DEPOSIT", canceledAt: null }, select: { id: true } } } });
+  if (!a || a.source !== "WHATSAPP" || a.status !== "REQUESTED" || a.payments.length) return false;
+  const res = await db.appointment.updateMany({ where: { id: a.id, status: "REQUESTED" }, data: { status: "CANCELED", cancelReason: "Sinal não pago no prazo" } });
+  if (!res.count) return false;
+  await db.appointmentEvent.create({ data: { appointmentId: a.id, kind: "STATUS", status: "CANCELED", note: "Sinal não pago no prazo; horário liberado" } });
+  await audit({ clinicId: a.clinicId, userId: null, action: "release", entity: "Appointment", entityId: a.id });
+  await tellClient(a.id, "released");
+  return true;
+}
+
+/** Rotina de 15 em 15 minutos: confere cobranças vencidas e libera pedidos do WhatsApp sem sinal no prazo. */
+export async function processHolds(now = new Date()) {
+  const expired = await db.pixCharge.findMany({ where: { status: "PENDING", expiresAt: { lt: now } }, select: { id: true } });
+  let checked = 0;
+  for (const c of expired) {
+    await syncPixCharge(c.id).catch(() => null);
+    checked++;
+  }
+  // Pedidos sem cobrança Pix (clínica sem provedor): valem até o prazo do setup para a recepção confirmar.
+  const settings = await db.paymentSettings.findMany({ where: { depositMode: { not: "NONE" } }, select: { clinicId: true, holdMinutes: true } });
+  let released = 0;
+  for (const s of settings) {
+    const stale = await db.appointment.findMany({
+      where: { clinicId: s.clinicId, source: "WHATSAPP", status: "REQUESTED", createdAt: { lt: new Date(now.getTime() - s.holdMinutes * 60_000) }, pixCharges: { none: { status: "PENDING" } } },
+      select: { id: true },
+    });
+    for (const a of stale) if (await cancelUnpaidRequest(a.id)) released++;
+  }
+  return { checked, released };
 }
