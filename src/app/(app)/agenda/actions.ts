@@ -12,6 +12,7 @@ import { parseProducts, PERIODS } from "@/lib/agenda/waitlist";
 import { notifyClient, type NotifyResult } from "@/lib/whatsapp/notify";
 import { canMove, isStatus, STATUS_LABELS } from "@/lib/agenda/status";
 import type { FormState } from "@/lib/validation";
+import { addDays } from "@/lib/time-clock";
 import { createQuickClient } from "@/lib/clients-server";
 
 async function desk() {
@@ -38,7 +39,7 @@ export async function quickClient(_state: FormState, formData: FormData): Promis
 export async function createAppointment(_state: FormState, formData: FormData): Promise<FormState> {
   const me = await desk();
   const f = (k: string) => String(formData.get(k) ?? "").trim();
-  const values = { manualTime: f("manualTime"), manualProfessional: f("manualProfessional"), status: f("status"), notes: f("notes") };
+  const values = { manualTime: f("manualTime"), manualProfessional: f("manualProfessional"), status: f("status"), notes: f("notes"), packageUse: f("packageUse"), repeat: f("repeat"), times: f("times") };
   const date = f("date");
   // Encaixe digitado tem prioridade sobre o horário sugerido marcado.
   const [slotTime, slotProfessional, slotRoom] = f("slot").split("|");
@@ -64,30 +65,55 @@ export async function createAppointment(_state: FormState, formData: FormData): 
     }
     roomId = free.id;
   }
+  const clientPackageId = f("packageUse") || null;
+  const repeat = [1, 2, 3, 4].includes(Number(f("repeat"))) ? Number(f("repeat")) : 0;
+  const times = repeat ? Math.min(12, Math.max(2, Number(f("times")) || 2)) : 1;
+  const base = {
+    clinicId: me.clinic.id,
+    clientId: client.id,
+    serviceId: f("serviceId"),
+    professionalId: f("professionalId"),
+    status: (f("status") === "REQUESTED" ? "REQUESTED" : "CONFIRMED") as "REQUESTED" | "CONFIRMED",
+    source: "DESK",
+    notes: f("notes").slice(0, 1000) || null,
+    userId: me.user.id,
+    clientPackageId,
+  };
+  let first: { id: string };
   try {
-    const appt = await bookAppointment({
-      clinicId: me.clinic.id,
-      clientId: client.id,
-      serviceId: f("serviceId"),
-      professionalId: f("professionalId"),
-      roomId,
-      date,
-      start,
-      status: f("status") === "REQUESTED" ? "REQUESTED" : "CONFIRMED",
-      source: "DESK",
-      notes: f("notes").slice(0, 1000) || null,
-      userId: me.user.id,
-    });
-    await audit({ clinicId: me.clinic.id, userId: me.user.id, action: "create", entity: "Appointment", entityId: appt.id, metadata: { start: start.toISOString() } });
-    if (f("waitlistId")) {
-      await db.waitlistEntry.updateMany({ where: { id: f("waitlistId"), clinicId: me.clinic.id, clientId: client.id }, data: { status: "BOOKED", appointmentId: appt.id } });
-    }
-    revalidatePath("/agenda");
-    redirect(`/agenda/${appt.id}?novo=1`);
+    first = await bookAppointment({ ...base, roomId, date, start });
   } catch (e) {
     if (e instanceof SlotTaken) return { message: `Horário indisponível: ${e.message}`, values };
     throw e;
   }
+  await audit({ clinicId: me.clinic.id, userId: me.user.id, action: "create", entity: "Appointment", entityId: first.id, metadata: { start: start.toISOString(), clientPackageId, repeat, times } });
+  if (f("waitlistId")) {
+    await db.waitlistEntry.updateMany({ where: { id: f("waitlistId"), clinicId: me.clinic.id, clientId: client.id }, data: { status: "BOOKED", appointmentId: first.id } });
+  }
+  // Recorrência: mesmo dia da semana e horário, com o mesmo profissional; troca de sala se a de sempre estiver ocupada.
+  const failed: string[] = [];
+  let booked = 1;
+  for (let k = 1; k < times; k++) {
+    const d = addDays(date, 7 * repeat * k);
+    const s = at(d, time);
+    const label = `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+    try {
+      const [service, ctx] = await Promise.all([serviceInfo(me.clinic.id, base.serviceId), dayContext(me.clinic.id, d)]);
+      if (!service) throw new SlotTaken("Serviço desativado.");
+      const rooms = [roomId, ...roomsFor(service, ctx.rooms).map((r) => r.id).filter((r) => r !== roomId)];
+      const room = rooms.find((r) => !conflictFor(service, { start: s, professionalId: base.professionalId, roomId: r }, ctx));
+      if (!room) throw new SlotTaken(conflictFor(service, { start: s, professionalId: base.professionalId, roomId }, ctx) ?? "Nenhuma sala livre.");
+      const appt = await bookAppointment({ ...base, roomId: room, date: d, start: s });
+      await audit({ clinicId: me.clinic.id, userId: me.user.id, action: "create", entity: "Appointment", entityId: appt.id, metadata: { start: s.toISOString(), seriesOf: first.id } });
+      booked++;
+    } catch (e) {
+      if (!(e instanceof SlotTaken)) throw e;
+      failed.push(`${label} (${e.message})`);
+    }
+  }
+  revalidatePath("/agenda");
+  const extra = times > 1 ? `&serie=${booked}-${times}${failed.length ? `&falhas=${encodeURIComponent(failed.join("; ").slice(0, 600))}` : ""}` : "";
+  redirect(`/agenda/${first.id}?novo=1${extra}`);
 }
 
 export async function changeStatus(formData: FormData) {

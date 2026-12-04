@@ -101,6 +101,8 @@ export async function bookAppointment(input: {
   source: string;
   notes: string | null;
   userId: string | null;
+  /** Sessão de pacote do cliente: confere o saldo e o agendamento sai sem custo. */
+  clientPackageId?: string | null;
 }) {
   return db.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"agenda:" + input.clinicId}))`;
@@ -109,7 +111,17 @@ export async function bookAppointment(input: {
     const ctx = await dayContext(input.clinicId, input.date, tx);
     const conflict = conflictFor(service, { start: input.start, professionalId: input.professionalId, roomId: input.roomId }, ctx);
     if (conflict) throw new SlotTaken(conflict);
-    const price = (await priceFor(input.serviceId, input.professionalId, tx)) ?? service.price;
+    let price = (await priceFor(input.serviceId, input.professionalId, tx)) ?? service.price;
+    if (input.clientPackageId) {
+      const cp = await tx.clientPackage.findFirst({
+        where: { id: input.clientPackageId, clinicId: input.clinicId, clientId: input.clientId, canceledAt: null },
+        select: { expiresAt: true, items: { where: { serviceId: input.serviceId }, select: { sessions: true } }, appointments: { where: { serviceId: input.serviceId, status: { not: "CANCELED" } }, select: { id: true } } },
+      });
+      if (!cp?.items[0]) throw new SlotTaken("Este pacote não inclui o serviço.");
+      if (cp.expiresAt < input.start) throw new SlotTaken("O pacote vence antes desta data.");
+      if (cp.appointments.length >= cp.items[0].sessions) throw new SlotTaken("O pacote não tem mais sessões deste serviço.");
+      price = 0;
+    }
     const endsAt = new Date(input.start.getTime() + service.durationMin * 60000);
     return tx.appointment.create({
       data: {
@@ -126,6 +138,7 @@ export async function bookAppointment(input: {
         source: input.source,
         notes: input.notes,
         createdById: input.userId,
+        clientPackageId: input.clientPackageId ?? null,
         events: { create: { kind: "CREATED", status: input.status, userId: input.userId } },
       },
       select: { id: true },

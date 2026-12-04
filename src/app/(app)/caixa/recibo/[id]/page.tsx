@@ -18,6 +18,7 @@ const day = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "Am
 const ERRORS: Record<string, string> = {
   fechado: "Este recibo é de um caixa já fechado e não pode mais ser cancelado.",
   motivo: "Informe o motivo do cancelamento.",
+  online: "Este pagamento foi feito direto pelo provedor, fora do caixa. Para devolver, use a devolução do sinal no agendamento.",
 };
 
 export default async function ReciboPage(props: PageProps<"/caixa/recibo/[id]">) {
@@ -40,7 +41,10 @@ export default async function ReciboPage(props: PageProps<"/caixa/recibo/[id]">)
         <Link href="/caixa" className="text-sm text-brand-700 hover:underline">
           ← Caixa
         </Link>
-        <h1 className="mt-1 text-2xl font-semibold">Recibo nº {number}</h1>
+        <h1 className="mt-1 text-2xl font-semibold">
+          Recibo nº {number}
+          {p.kind === "DEPOSIT" ? " (sinal)" : ""}
+        </h1>
         <p className="text-sm text-ink-soft">
           {stamp.format(p.createdAt)}
           {data.receivedBy ? ` · recebido por ${data.receivedBy}` : ""}
@@ -80,6 +84,12 @@ export default async function ReciboPage(props: PageProps<"/caixa/recibo/[id]">)
       )}
 
       <Card>
+        {p.refundedAt && (
+          <p className="mb-4 rounded-lg border border-line bg-subtle px-3 py-2 text-sm">
+            Sinal devolvido em {stamp.format(p.refundedAt)}
+            {p.refundNote ? ` (${p.refundNote})` : ""}.
+          </p>
+        )}
         {p.canceledAt && (
           <p className="mb-4 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">
             Cancelado em {stamp.format(p.canceledAt)}
@@ -159,7 +169,7 @@ export default async function ReciboPage(props: PageProps<"/caixa/recibo/[id]">)
         {p.sentAt && <p className="mt-2 text-xs text-ink-soft">Enviado pelo WhatsApp em {stamp.format(p.sentAt)}.</p>}
       </Card>
 
-      {!p.canceledAt && !p.cashSession.closedAt && (
+      {!p.canceledAt && p.cashSession && !p.cashSession.closedAt && (
         <Card>
           <h2 className="text-lg font-semibold">Cancelar recibo</h2>
           <p className="mt-1 text-sm text-ink-soft">Use se o recebimento foi lançado errado. O recibo continua registrado, marcado como cancelado.</p>

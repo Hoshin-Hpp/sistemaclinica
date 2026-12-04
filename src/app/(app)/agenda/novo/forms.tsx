@@ -40,8 +40,10 @@ export function BookingForm({
   slots,
   professionals,
   waitlistId = "",
+  packages = [],
 }: {
   waitlistId?: string;
+  packages?: { id: string; label: string }[];
   clientId: string | null;
   serviceId: string;
   date: string;
@@ -53,6 +55,7 @@ export function BookingForm({
   // O React limpa o formulário depois do envio: recria os campos com o que foi digitado.
   const [seen, setSeen] = useState({ state, round: 0 });
   if (state !== seen.state) setSeen({ state, round: seen.round + 1 });
+  const [repeat, setRepeat] = useState(v?.repeat ?? (packages.length ? "1" : "0"));
   const byTime = new Map<string, SlotOption[]>();
   for (const s of slots) byTime.set(s.time, [...(byTime.get(s.time) ?? []), s]);
   const many = professionals.length > 1;
@@ -107,6 +110,36 @@ export function BookingForm({
           </Field>
         </div>
       </details>
+
+      {packages.length > 0 && (
+        <Field label="Pagamento" name="packageUse" hint="A sessão do pacote sai sem custo e desconta do saldo.">
+          <Select name="packageUse" defaultValue={v?.packageUse ?? packages[0].id}>
+            {packages.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label}
+              </option>
+            ))}
+            <option value="">Cobrar normalmente (sem usar o pacote)</option>
+          </Select>
+        </Field>
+      )}
+
+      <div className="grid gap-3 sm:grid-cols-[1fr_160px]">
+        <Field label="Repetir" name="repeat">
+          <Select name="repeat" value={repeat} onChange={(e) => setRepeat(e.target.value)}>
+            <option value="0">Não repetir</option>
+            <option value="1">Toda semana, mesmo horário</option>
+            <option value="2">A cada 2 semanas</option>
+            <option value="3">A cada 3 semanas</option>
+            <option value="4">A cada 4 semanas</option>
+          </Select>
+        </Field>
+        {repeat !== "0" && (
+          <Field label="Quantas sessões" name="times">
+            <Input name="times" type="number" min={2} max={12} defaultValue={v?.times || "4"} />
+          </Field>
+        )}
+      </div>
 
       <div className="grid gap-3 sm:grid-cols-[200px_1fr]">
         <Field label="Situação" name="status">

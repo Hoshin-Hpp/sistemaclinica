@@ -11,9 +11,11 @@ import { freeSlots } from "@/lib/agenda/availability";
 import { dayContext, serviceInfo } from "@/lib/agenda/server";
 import type { Prisma } from "@/generated/prisma/client";
 import { BookingForm, QuickClientForm } from "./forms";
+import { packageBalance } from "@/lib/cash";
 
 export const metadata: Metadata = { title: "Novo agendamento" };
 
+const shortDay = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "America/Sao_Paulo" });
 const longDay = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
 export default async function NovoAgendamentoPage(props: PageProps<"/agenda/novo">) {
@@ -47,6 +49,20 @@ export default async function NovoAgendamentoPage(props: PageProps<"/agenda/novo
   }
 
   const service = serviceId ? await serviceInfo(me.clinic.id, serviceId) : null;
+  // Pacotes do cliente com saldo deste serviço e válidos na data.
+  const packages =
+    client && serviceId
+      ? (
+          await db.clientPackage.findMany({
+            where: { clinicId: me.clinic.id, clientId: client.id, canceledAt: null, expiresAt: { gte: new Date(`${date}T00:00:00Z`) }, items: { some: { serviceId } } },
+            orderBy: { expiresAt: "asc" },
+            select: { id: true, name: true, expiresAt: true, items: { select: { serviceId: true, sessions: true } }, appointments: { select: { serviceId: true, status: true } } },
+          })
+        )
+          .map((cp) => ({ cp, left: packageBalance(cp.items, cp.appointments).find((b) => b.serviceId === serviceId)?.left ?? 0 }))
+          .filter((x) => x.left > 0)
+          .map(({ cp, left }) => ({ id: cp.id, label: `Usar o pacote ${cp.name} (restam ${left}, vence ${shortDay.format(cp.expiresAt)})` }))
+      : [];
   const pros = service
     ? await db.professional.findMany({ where: { id: { in: service.professionalIds } }, orderBy: { name: "asc" }, select: { id: true, name: true } })
     : [];
@@ -160,7 +176,7 @@ export default async function NovoAgendamentoPage(props: PageProps<"/agenda/novo
             {service.prepMin ? ` + ${service.prepMin} min de preparo da sala` : ""}
           </p>
           {pros.length ? (
-            <BookingForm clientId={client?.id ?? null} serviceId={service.id} date={date} slots={slots} professionals={pros} waitlistId={str("espera")} />
+            <BookingForm clientId={client?.id ?? null} serviceId={service.id} date={date} slots={slots} professionals={pros} waitlistId={str("espera")} packages={packages} />
           ) : (
             <p className="text-sm text-danger">
               Nenhum profissional faz este serviço. Escolha quem faz em Setup &gt; Serviços e pacotes.

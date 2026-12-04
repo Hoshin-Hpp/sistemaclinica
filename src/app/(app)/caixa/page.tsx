@@ -89,7 +89,7 @@ async function OpenSessionView({ sessionId, opening, clinicId }: { sessionId: st
   const today = localDate(new Date());
   const start = at(today, "00:00");
   const end = new Date(start.getTime() + 86400000);
-  const [payments, movements, toReceive] = await Promise.all([
+  const [payments, movements, toReceive, pending] = await Promise.all([
     db.payment.findMany({
       where: { cashSessionId: sessionId },
       orderBy: { number: "desc" },
@@ -97,10 +97,19 @@ async function OpenSessionView({ sessionId, opening, clinicId }: { sessionId: st
     }),
     db.cashMovement.findMany({ where: { cashSessionId: sessionId }, orderBy: { createdAt: "asc" }, select: { id: true, kind: true, amount: true, reason: true, createdAt: true } }),
     db.appointment.findMany({
-      where: { clinicId, status: { in: ["ARRIVED", "IN_PROGRESS", "DONE"] }, startsAt: { gte: start, lt: end }, payments: { none: { canceledAt: null } } },
+      where: { clinicId, status: { in: ["ARRIVED", "IN_PROGRESS", "DONE"] }, startsAt: { gte: start, lt: end }, clientPackageId: null, payments: { none: { canceledAt: null, kind: "SALE" } } },
       orderBy: { startsAt: "asc" },
-      select: { id: true, startsAt: true, price: true, client: { select: { name: true } }, service: { select: { name: true } }, professional: { select: { name: true } } },
+      select: {
+        id: true,
+        startsAt: true,
+        price: true,
+        client: { select: { name: true } },
+        service: { select: { name: true } },
+        professional: { select: { name: true } },
+        payments: { where: { canceledAt: null, refundedAt: null, kind: "DEPOSIT" }, select: { total: true } },
+      },
     }),
+    db.pixCharge.findMany({ where: { clinicId, status: "PENDING" }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, amount: true, description: true, client: { select: { name: true } } } }),
   ]);
   const t = sessionTotals(
     opening,
@@ -150,7 +159,8 @@ async function OpenSessionView({ sessionId, opening, clinicId }: { sessionId: st
                   <span className="font-medium">{a.client.name}</span>
                   <span className="text-ink-soft">
                     {" "}
-                    · {formatTime(a.startsAt)} · {a.service.name} com {a.professional.name} · {money(cents(a.price))}
+                    · {formatTime(a.startsAt)} · {a.service.name} com {a.professional.name} · {money(cents(a.price) - a.payments.reduce((s, p) => s + cents(p.total), 0))}
+                    {a.payments.length > 0 && " (descontado o sinal)"}
                   </span>
                 </span>
                 <Link href={`/caixa/receber?agendamento=${a.id}`} className={linkClass}>
@@ -161,6 +171,28 @@ async function OpenSessionView({ sessionId, opening, clinicId }: { sessionId: st
           </ul>
         )}
       </Card>
+
+      {pending.length > 0 && (
+        <Card>
+          <h2 className="text-lg font-semibold">Pix esperando pagamento</h2>
+          <ul className="mt-3 flex flex-col divide-y divide-line text-sm">
+            {pending.map((c) => (
+              <li key={c.id} className="flex flex-col gap-1 py-2 sm:flex-row sm:items-center sm:justify-between">
+                <span className="min-w-0 break-words">
+                  <span className="font-medium">{c.client.name}</span>
+                  <span className="text-ink-soft">
+                    {" "}
+                    · {c.description} · {money(cents(c.amount))}
+                  </span>
+                </span>
+                <Link href={`/caixa/pix/${c.id}`} className={linkClass}>
+                  Ver QR Code
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       <Card>
         <h2 className="text-lg font-semibold">Recibos deste caixa</h2>
