@@ -114,16 +114,19 @@ export default async function AgendaPage(props: PageProps<"/agenda">) {
           <p className="mt-1 text-sm text-ink-soft first-letter:uppercase">{title}</p>
         </div>
         {deskUser && (
-          <div className="grid grid-cols-2 gap-2 sm:flex">
+          <div className="grid grid-cols-3 gap-2 sm:flex">
             <Link href="/agenda/espera" className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border border-line px-3 text-sm font-medium hover:bg-subtle sm:flex-none">
               Lista de espera
             </Link>
             <Link href="/agenda/bloqueios" className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border border-line px-3 text-sm font-medium hover:bg-subtle sm:flex-none">
               Bloqueios
             </Link>
+            <Link href="/agenda/lembretes" className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border border-line px-3 text-sm font-medium hover:bg-subtle sm:flex-none">
+              Lembretes
+            </Link>
             <Link
               href={`/agenda/novo?data=${date < today ? today : date}${filter.p ? `&profissional=${filter.p}` : ""}${filter.s ? `&servico=${filter.s}` : ""}`}
-              className="col-span-2 inline-flex min-h-11 items-center justify-center rounded-lg bg-brand-600 px-4 text-sm font-medium text-white hover:bg-brand-700"
+              className="col-span-3 inline-flex min-h-11 items-center justify-center rounded-lg bg-brand-600 px-4 text-sm font-medium text-white hover:bg-brand-700"
             >
               Novo agendamento
             </Link>

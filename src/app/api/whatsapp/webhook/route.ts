@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { decryptSecret } from "@/lib/crypto";
 import { parseWebhook, validSignature } from "@/lib/whatsapp/webhook";
+import { handleReminderReply } from "@/lib/whatsapp/reminders";
 
 // Endereço de webhook informado à Meta: /api/whatsapp/webhook
 // GET: a Meta confirma o endereço com o token de verificação da clínica.
@@ -38,11 +39,12 @@ export async function POST(req: Request) {
   }
 
   for (const m of messages) {
-    await db.whatsAppMessage.upsert({
-      where: { waMessageId: m.waMessageId },
-      update: {},
-      create: { clinicId: acc.clinicId, direction: "IN", waMessageId: m.waMessageId, contact: m.from, contactName: m.name, type: m.type, body: m.body, sentAt: m.sentAt },
+    // A Meta pode reenviar a mesma mensagem: só a primeira vez conta (e dispara a resposta ao lembrete).
+    if (await db.whatsAppMessage.findUnique({ where: { waMessageId: m.waMessageId }, select: { id: true } })) continue;
+    await db.whatsAppMessage.create({
+      data: { clinicId: acc.clinicId, direction: "IN", waMessageId: m.waMessageId, contact: m.from, contactName: m.name, type: m.type, body: m.body, sentAt: m.sentAt, contextId: m.contextId },
     });
+    await handleReminderReply(acc.clinicId, m).catch((e) => console.error("Resposta ao lembrete", e));
   }
   for (const s of statuses) {
     await db.whatsAppMessage.updateMany({ where: { clinicId: acc.clinicId, waMessageId: s.waMessageId, direction: "OUT" }, data: { status: s.status } });
