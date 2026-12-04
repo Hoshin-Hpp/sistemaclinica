@@ -65,6 +65,8 @@ model Clinic {
   clients           Client[]
   clientDocuments   ClientDocument[]
   importRuns        ImportRun[]
+  appointments      Appointment[]
+  agendaBlocks      AgendaBlock[]
 }
 
 /// Unidade física de uma clínica (a clínica pode ter uma ou várias).
@@ -128,6 +130,8 @@ model Room {
   services  ServiceRoom[]
 
   @@index([clinicId])
+  appointments Appointment[]
+  agendaBlocks AgendaBlock[]
 }
 
 /// Equipamento da clínica (laser, maca, radiofrequência...).
@@ -259,6 +263,8 @@ model Professional {
 
   @@unique([clinicId, email])
   @@index([clinicId])
+  appointments    Appointment[]
+  agendaBlocks    AgendaBlock[]
 }
 
 /// Foto do profissional (JPEG reduzido no navegador). Vai para o armazenamento de arquivos quando ele existir.
@@ -335,6 +341,7 @@ model Service {
 
   @@unique([clinicId, name])
   @@index([clinicId])
+  appointments    Appointment[]
 }
 
 /// Profissional habilitado a fazer o serviço, com preço diferenciado opcional.
@@ -613,6 +620,7 @@ model Client {
   @@index([clinicId, name])
   @@index([clinicId, cpf])
   @@index([clinicId, phone])
+  appointments Appointment[]
 }
 
 /// Ficha ou documento em Word anexado ao cliente, com o texto extraído para busca.
@@ -662,4 +670,74 @@ model ImportRun {
   finishedAt  DateTime?
 
   @@index([clinicId, createdAt])
+}
+
+/// Agendamento: cliente + profissional + sala + serviço + horário + status.
+model Appointment {
+  id             String       @id @default(cuid())
+  clinicId       String
+  clinic         Clinic       @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  clientId       String
+  client         Client       @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  professionalId String
+  professional   Professional @relation(fields: [professionalId], references: [id], onDelete: Restrict)
+  roomId         String
+  room           Room         @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  serviceId      String
+  service        Service      @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  startsAt       DateTime
+  /// Fim do atendimento (início + duração do serviço).
+  endsAt         DateTime
+  /// Até quando profissional e sala ficam ocupados (fim + preparo da sala).
+  busyUntil      DateTime
+  /// REQUESTED, CONFIRMED, ARRIVED, IN_PROGRESS, DONE, NO_SHOW ou CANCELED.
+  status         String       @default("CONFIRMED")
+  price          Decimal      @db.Decimal(10, 2)
+  /// DESK (recepção), WHATSAPP ou ONLINE.
+  source         String       @default("DESK")
+  notes          String?
+  cancelReason   String?
+  createdById    String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  events AppointmentEvent[]
+
+  @@index([clinicId, startsAt])
+  @@index([professionalId, startsAt])
+  @@index([roomId, startsAt])
+  @@index([clientId])
+}
+
+/// Histórico do agendamento: criação, mudanças de status e de horário.
+model AppointmentEvent {
+  id            String      @id @default(cuid())
+  appointmentId String
+  appointment   Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  /// CREATED, STATUS ou RESCHEDULED.
+  kind          String
+  status        String?
+  note          String?
+  userId        String?
+  createdAt     DateTime    @default(now())
+
+  @@index([appointmentId])
+}
+
+/// Bloqueio de agenda: ausência, férias ou curso do profissional, ou manutenção da sala.
+model AgendaBlock {
+  id             String        @id @default(cuid())
+  clinicId       String
+  clinic         Clinic        @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  professionalId String?
+  professional   Professional? @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  roomId         String?
+  room           Room?         @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  startsAt       DateTime
+  endsAt         DateTime
+  reason         String
+  createdById    String?
+  createdAt      DateTime      @default(now())
+
+  @@index([clinicId, startsAt])
 }
