@@ -35,6 +35,7 @@ export default async function AgendamentoPage(props: PageProps<"/agenda/[id]">) 
       service: { select: { name: true } },
       events: { orderBy: { createdAt: "asc" } },
       attendance: true,
+      payments: { where: { canceledAt: null }, select: { id: true, number: true } },
     },
   });
   if (!a) notFound();
@@ -49,6 +50,8 @@ export default async function AgendamentoPage(props: PageProps<"/agenda/[id]">) 
       ? waLink(a.client.phone, renderTemplate("confirmacao_agendamento", [a.client.name.split(" ")[0], a.service.name.toLowerCase(), me.clinic.name, whenText(a.startsAt)]))
       : null;
   const espera = typeof params.espera === "string" ? Number(params.espera) : 0;
+  const cashier = can(me.role, "cash:operate");
+  const paid = a.payments[0] ?? null;
   const products = (a.attendance?.products ?? []) as { name: string; quantity: string }[];
 
   return (
@@ -124,6 +127,16 @@ export default async function AgendamentoPage(props: PageProps<"/agenda/[id]">) 
           <Link href={`/clientes/${a.client.id}`} className="inline-flex min-h-11 items-center text-sm font-medium text-brand-700 hover:underline">
             Ver cadastro do cliente
           </Link>
+          {cashier && paid && (
+            <Link href={`/caixa/recibo/${paid.id}`} className="inline-flex min-h-11 items-center text-sm font-medium text-brand-700 hover:underline">
+              Pago · recibo nº {String(paid.number).padStart(6, "0")}
+            </Link>
+          )}
+          {cashier && !paid && (status === "ARRIVED" || status === "IN_PROGRESS" || status === "DONE") && (
+            <Link href={`/caixa/receber?agendamento=${a.id}`} className="inline-flex min-h-11 items-center text-sm font-medium text-brand-700 hover:underline">
+              Receber pagamento
+            </Link>
+          )}
           {movable && (
             <Link href={`/agenda/${a.id}/remarcar`} className="inline-flex min-h-11 items-center text-sm font-medium text-brand-700 hover:underline">
               Remarcar

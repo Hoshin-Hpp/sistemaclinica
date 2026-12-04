@@ -6,14 +6,13 @@ import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { getCurrentMember } from "@/lib/dal";
 import { can } from "@/lib/permissions";
-import { isValidCpf, onlyDigits } from "@/lib/br";
-import { parsePhone } from "@/lib/migration/fields";
 import { at, conflictFor, roomsFor } from "@/lib/agenda/availability";
 import { agendaAccess, bookAppointment, dayContext, moveAppointment, serviceInfo, SlotTaken, waitlistFor, whenText } from "@/lib/agenda/server";
 import { parseProducts, PERIODS } from "@/lib/agenda/waitlist";
 import { notifyClient, type NotifyResult } from "@/lib/whatsapp/notify";
 import { canMove, isStatus, STATUS_LABELS } from "@/lib/agenda/status";
 import type { FormState } from "@/lib/validation";
+import { createQuickClient } from "@/lib/clients-server";
 
 async function desk() {
   const me = await getCurrentMember();
@@ -27,21 +26,10 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 /** Cadastro rápido de cliente na hora de agendar: nome e telefone, CPF opcional. */
 export async function quickClient(_state: FormState, formData: FormData): Promise<FormState> {
   const me = await desk();
-  const values = { name: String(formData.get("name") ?? ""), phone: String(formData.get("phone") ?? ""), cpf: String(formData.get("cpf") ?? "") };
-  const errors: Record<string, string[]> = {};
-  const name = values.name.replace(/\s+/g, " ").trim();
-  if (name.length < 3) errors.name = ["Informe o nome completo."];
-  const phone = parsePhone(values.phone);
-  if (!phone) errors.phone = ["Informe o telefone com DDD."];
-  const cpf = values.cpf.trim() ? onlyDigits(values.cpf) : null;
-  if (cpf && !isValidCpf(cpf)) errors.cpf = ["CPF inválido."];
-  if (Object.keys(errors).length) return { errors, values };
-  const dup = await db.client.findFirst({ where: { clinicId: me.clinic.id, OR: [{ phone: phone! }, ...(cpf ? [{ cpf }] : [])] }, select: { id: true, name: true } });
-  if (dup) return { values, message: `Já existe cliente com esse telefone ou CPF: ${dup.name}. Busque pelo nome para escolher.` };
-  const client = await db.client.create({ data: { clinicId: me.clinic.id, name, phone, cpf }, select: { id: true } });
-  await audit({ clinicId: me.clinic.id, userId: me.user.id, action: "create", entity: "Client", entityId: client.id, metadata: { via: "agenda" } });
+  const r = await createQuickClient(me, formData, "agenda");
+  if ("state" in r) return r.state;
   const back = new URLSearchParams(String(formData.get("back") ?? ""));
-  back.set("cliente", client.id);
+  back.set("cliente", r.id);
   back.delete("q");
   redirect(`/agenda/novo?${back}`);
 }
