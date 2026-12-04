@@ -17,6 +17,10 @@ import { chargeDeposit, refundDeposit } from "../../caixa/actions";
 import { cents, depositCents, depositRefundable } from "@/lib/cash";
 import { providerAuth, syncPixCharge } from "@/lib/payments/settle";
 import { AttendanceForm } from "./attendance-form";
+import { PhotoUpload } from "./photos";
+import { deletePhoto } from "./photo-actions";
+import { storageReady } from "@/lib/storage";
+import { PHOTO_KIND_LABELS } from "@/lib/photo-validation";
 
 export const metadata: Metadata = { title: "Agendamento" };
 
@@ -43,6 +47,7 @@ export default async function AgendamentoPage(props: PageProps<"/agenda/[id]">) 
       payments: { where: { canceledAt: null }, select: { id: true, number: true, kind: true, total: true, createdAt: true, refundedAt: true, refundNote: true, pixCharge: { select: { id: true } } } },
       pixCharges: { where: { status: "PENDING" }, select: { id: true, purpose: true } },
       clientPackage: { select: { id: true, name: true } },
+      photos: { where: { deletedAt: null }, orderBy: { createdAt: "asc" }, select: { id: true, kind: true, caption: true, createdAt: true } },
     },
   });
   if (!a) notFound();
@@ -299,6 +304,48 @@ export default async function AgendamentoPage(props: PageProps<"/agenda/[id]">) 
             </div>
           ) : (
             <p className="mt-2 text-sm whitespace-pre-line">{a.attendance?.procedure}</p>
+          )}
+        </Card>
+      )}
+
+      {clinical && (["ARRIVED", "IN_PROGRESS", "DONE"].includes(status) || a.photos.length > 0) && (
+        <Card>
+          <h2 className="text-lg font-semibold">Fotos de antes e depois</h2>
+          {!storageReady() ? (
+            <p className="mt-2 text-sm text-ink-soft">O armazenamento das fotos ainda não foi configurado no servidor (variáveis STORAGE_*).</p>
+          ) : (
+            <>
+              {(["BEFORE", "AFTER"] as const).map((k) => {
+                const list = a.photos.filter((p) => p.kind === k);
+                return list.length ? (
+                  <div key={k} className="mt-3">
+                    <h3 className="text-sm font-medium text-ink-soft">{PHOTO_KIND_LABELS[k]}</h3>
+                    <ul className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                      {list.map((p) => (
+                        <li key={p.id} className="flex flex-col gap-1" data-testid="foto">
+                          <a href={`/fotos/atendimento/${p.id}`} target="_blank" rel="noopener noreferrer" className="block overflow-hidden rounded-lg border border-line bg-subtle">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={`/fotos/atendimento/${p.id}`} alt={`${PHOTO_KIND_LABELS[k]}${p.caption ? `: ${p.caption}` : ""}`} loading="lazy" className="aspect-square w-full object-cover" />
+                          </a>
+                          {p.caption && <p className="truncate text-xs text-ink-soft">{p.caption}</p>}
+                          <form action={deletePhoto}>
+                            <input type="hidden" name="id" value={p.id} />
+                            <button type="submit" className="min-h-11 text-xs text-danger hover:underline">
+                              Excluir
+                            </button>
+                          </form>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null;
+              })}
+              {["ARRIVED", "IN_PROGRESS", "DONE"].includes(status) && (
+                <div className="mt-4 border-t border-line pt-4">
+                  <PhotoUpload id={a.id} />
+                </div>
+              )}
+            </>
           )}
         </Card>
       )}

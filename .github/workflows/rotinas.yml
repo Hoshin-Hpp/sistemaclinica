@@ -1,0 +1,37 @@
+# Rotinas agendadas do sistema (o plano Hobby da Vercel só aceita rotinas uma vez por dia).
+# Precisa de dois segredos em Settings > Secrets and variables > Actions: APP_URL e CRON_SECRET (o mesmo da Vercel).
+# O GitHub pode atrasar alguns minutos nos horários cheios; as duas rotinas podem rodar mais de uma vez sem problema.
+name: Rotinas
+
+on:
+  schedule:
+    - cron: "7 * * * *" # lembretes de 24 h, de hora em hora
+    - cron: "*/15 * * * *" # sinais do WhatsApp vencidos, a cada 15 minutos
+  workflow_dispatch:
+    inputs:
+      rotina:
+        description: "Qual rotina rodar"
+        type: choice
+        options: [lembretes, sinais]
+        default: lembretes
+
+permissions: {}
+
+jobs:
+  chamar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Chamar a rotina
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          ROTINA: ${{ github.event_name == 'workflow_dispatch' && inputs.rotina || (github.event.schedule == '7 * * * *' && 'lembretes' || 'sinais') }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "::warning::Cadastre APP_URL e CRON_SECRET nos segredos do repositório para as rotinas rodarem."
+            exit 0
+          fi
+          curl --fail-with-body --silent --show-error --max-time 120 --retry 2 --retry-all-errors \
+            -H "Authorization: Bearer $CRON_SECRET" "${APP_URL%/}/api/cron/$ROTINA"
+          echo

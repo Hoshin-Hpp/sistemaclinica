@@ -76,7 +76,7 @@ A proposta completa (escopo, requisitos e roadmap) fica com o responsável pelo 
     2, 3 ou 4 semanas, até 12 sessões; datas sem horário livre são puladas e listadas.
 - WhatsApp:
   - Lembrete 24 h antes com o modelo `lembrete_agendamento` (botões Confirmar, Remarcar e Cancelar), enviado pela rotina
-    de hora em hora `/api/cron/lembretes` (cron da Vercel em `vercel.json`, protegido por `CRON_SECRET`). Confirmar
+    de hora em hora `/api/cron/lembretes` (agendada no GitHub Actions em `.github/workflows/rotinas.yml`, protegida por `CRON_SECRET`; o repositório precisa dos segredos `APP_URL` e `CRON_SECRET`). Confirmar
     confirma o agendamento, Cancelar cancela, Remarcar avisa a recepção; o cliente recebe uma resposta automática.
   - Lembretes (`/agenda/lembretes`): hoje, amanhã e depois, com quem já recebeu e o que respondeu. Sem WhatsApp
     conectado ou com o modelo em análise, abre o WhatsApp do aparelho com o texto pronto e marca como enviado.
@@ -87,6 +87,12 @@ A proposta completa (escopo, requisitos e roadmap) fica com o responsável pelo 
     Com sinal no setup, a reserva fica solicitada e o robô manda o Pix copia e cola (com provedor) ou passa para a
     recepção; sem pagamento no prazo de "segura o horário", a rotina `/api/cron/sinais` (a cada 15 min) cancela e
     libera o horário. "Falar com a recepção", ou uma resposta da recepção, deixa o robô quieto por 12 h na conversa.
+- Fotos de antes e depois: na tela do agendamento, a partir da chegada do cliente, quem tem acesso a dados sensíveis
+  envia fotos (até 10 por vez, JPEG, PNG ou WebP, conferidas pelo conteúdo) marcando antes ou depois, com legenda e a
+  confirmação de que o cliente autorizou. O navegador reduz a foto (até 2000 px) antes de enviar. A página do cliente
+  junta as fotos por atendimento; o profissional vê só as dos próprios atendimentos. Os arquivos ficam num bucket
+  privado compatível com S3 (Cloudflare R2 recomendado, ou Amazon S3, variáveis `STORAGE_*` no `.env.example`) e
+  cada foto abre por um link assinado de 5 minutos. Envio e exclusão vão para a auditoria.
 - Clientes (`/clientes`): busca por nome, CPF, telefone, e-mail e texto das fichas, e página do cliente com as
   fichas. Fichas e a busca no texto delas só aparecem para perfis com acesso a dados sensíveis; cada download vai
   para a auditoria. Cadastro e edição manual de clientes chegam com o módulo de clientes.
@@ -114,6 +120,18 @@ A proposta completa (escopo, requisitos e roadmap) fica com o responsável pelo 
 ## Tecnologia
 
 Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, PostgreSQL com Prisma 7, Zod, Vitest.
+
+## Publicação (Google Cloud Run)
+
+- O `Dockerfile` gera o contêiner: ao iniciar, aplica as migrações pendentes (`prisma migrate deploy`, pela conexão
+  direta `DATABASE_URL_UNPOOLED` quando houver) e sobe o servidor na porta 8080.
+- Cloud Run em `southamerica-east1`, com implantação contínua a partir da branch `main` (Cloud Build com o Dockerfile),
+  acesso público, mínimo de 0 instâncias e 1 GiB de memória.
+- Banco no Neon (região São Paulo): `DATABASE_URL` com a conexão em pool e `DATABASE_URL_UNPOOLED` com a direta.
+- Variáveis no serviço: `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `SESSION_SECRET`, `DATA_KEY`, `APP_URL`, `CRON_SECRET`
+  e `STORAGE_*`.
+- Rotinas agendadas pelo GitHub Actions (`.github/workflows/rotinas.yml`), com os segredos `APP_URL` e `CRON_SECRET`
+  no repositório.
 
 ## Como rodar localmente
 

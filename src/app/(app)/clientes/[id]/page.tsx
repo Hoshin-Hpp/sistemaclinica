@@ -8,6 +8,9 @@ import { can } from "@/lib/permissions";
 import { formatCep, formatCpf, formatMoney, formatPhone } from "@/lib/br";
 import { packageBalance } from "@/lib/cash";
 import { STATUS_LABELS, type Status } from "@/lib/agenda/status";
+import { agendaAccess } from "@/lib/agenda/server";
+import { storageReady } from "@/lib/storage";
+import { PHOTO_KIND_LABELS, type PhotoKind } from "@/lib/photo-validation";
 
 export const metadata: Metadata = { title: "Cliente" };
 
@@ -32,6 +35,18 @@ export default async function ClientePage(props: PageProps<"/clientes/[id]">) {
     take: 30,
     select: { id: true, startsAt: true, status: true, service: { select: { name: true } }, professional: { select: { name: true } }, attendance: { select: { procedure: true } } },
   });
+  // Fotos de antes e depois: só perfis com dados sensíveis; o profissional vê as dos próprios atendimentos.
+  const access = sensitive ? await agendaAccess(me) : null;
+  const photos =
+    access && storageReady()
+      ? await db.attendancePhoto.findMany({
+          where: { clinicId: me.clinic.id, clientId: client.id, deletedAt: null, ...(access.scope === "own" ? { appointment: { professionalId: access.professionalId ?? "none" } } : {}) },
+          orderBy: [{ appointment: { startsAt: "desc" } }, { kind: "desc" }, { createdAt: "asc" }],
+          take: 200,
+          select: { id: true, kind: true, caption: true, appointment: { select: { id: true, startsAt: true, service: { select: { name: true } } } } },
+        })
+      : [];
+  const photoGroups = [...Map.groupBy(photos, (p) => p.appointment.id).values()];
   const cashier = can(me.role, "cash:operate");
   const [clientPackages, forSale] = await Promise.all([
     db.clientPackage.findMany({
@@ -181,6 +196,40 @@ export default async function ClientePage(props: PageProps<"/clientes/[id]">) {
           </form>
         )}
       </Card>
+      {access && (
+        <Card>
+          <h2 className="text-lg font-semibold">Fotos de antes e depois</h2>
+          {!storageReady() ? (
+            <p className="mt-2 text-sm text-ink-soft">O armazenamento das fotos ainda não foi configurado no servidor.</p>
+          ) : photoGroups.length === 0 ? (
+            <p className="mt-2 text-sm text-ink-soft">Nenhuma foto registrada. As fotos entram pela página do atendimento.</p>
+          ) : (
+            <ul className="mt-3 flex flex-col gap-5">
+              {photoGroups.map((group) => {
+                const ap = group[0].appointment;
+                return (
+                  <li key={ap.id} data-testid="galeria-atendimento">
+                    <Link href={`/agenda/${ap.id}`} className="text-sm font-medium hover:underline">
+                      {when.format(ap.startsAt)} · {ap.service.name}
+                    </Link>
+                    <ul className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-6">
+                      {group.map((p) => (
+                        <li key={p.id} className="relative">
+                          <a href={`/fotos/atendimento/${p.id}`} target="_blank" rel="noopener noreferrer" className="block overflow-hidden rounded-lg border border-line bg-subtle">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={`/fotos/atendimento/${p.id}`} alt={`${PHOTO_KIND_LABELS[p.kind as PhotoKind]}${p.caption ? `: ${p.caption}` : ""}`} loading="lazy" className="aspect-square w-full object-cover" />
+                          </a>
+                          <span className="absolute top-1 left-1 rounded bg-black/60 px-1.5 py-0.5 text-[11px] font-medium text-white">{PHOTO_KIND_LABELS[p.kind as PhotoKind]}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Card>
+      )}
       {sensitive && (
         <Card>
           <h2 className="text-lg font-semibold">Fichas</h2>
