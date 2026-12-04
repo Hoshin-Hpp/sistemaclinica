@@ -39,7 +39,9 @@ export function BookingForm({
   date,
   slots,
   professionals,
+  waitlistId = "",
 }: {
+  waitlistId?: string;
   clientId: string | null;
   serviceId: string;
   date: string;
@@ -59,6 +61,7 @@ export function BookingForm({
       <input type="hidden" name="clientId" value={clientId ?? ""} />
       <input type="hidden" name="serviceId" value={serviceId} />
       <input type="hidden" name="date" value={date} />
+      <input type="hidden" name="waitlistId" value={waitlistId} />
       {state?.message && <Alert>{state.message}</Alert>}
 
       {slots.length ? (

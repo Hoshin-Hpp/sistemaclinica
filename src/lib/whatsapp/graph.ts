@@ -65,3 +65,16 @@ export type RemoteTemplate = { id: string; name: string; language: string; statu
 export function listTemplates(token: string, wabaId: string) {
   return call<{ data: RemoteTemplate[] }>(token, `${encodeURIComponent(wabaId)}/message_templates?fields=id,name,language,status,rejected_reason&limit=100`);
 }
+
+/** Envia um modelo aprovado. `to` são os dígitos com DDI (5511999998888). */
+export function sendTemplate(token: string, phoneNumberId: string, to: string, name: string, params: string[], language = "pt_BR") {
+  return call<{ messages?: { id: string }[] }>(token, `${encodeURIComponent(phoneNumberId)}/messages`, {
+    method: "POST",
+    body: {
+      messaging_product: "whatsapp",
+      to,
+      type: "template",
+      template: { name, language: { code: language }, components: [{ type: "body", parameters: params.map((text) => ({ type: "text", text })) }] },
+    },
+  });
+}

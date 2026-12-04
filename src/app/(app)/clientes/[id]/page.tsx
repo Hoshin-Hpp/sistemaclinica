@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/dal";
 import { can } from "@/lib/permissions";
 import { formatCep, formatCpf, formatPhone } from "@/lib/br";
+import { STATUS_LABELS, type Status } from "@/lib/agenda/status";
 
 export const metadata: Metadata = { title: "Cliente" };
 
@@ -24,6 +25,12 @@ export default async function ClientePage(props: PageProps<"/clientes/[id]">) {
       : undefined,
   });
   if (!client) notFound();
+  const appointments = await db.appointment.findMany({
+    where: { clientId: client.id, clinicId: me.clinic.id },
+    orderBy: { startsAt: "desc" },
+    take: 30,
+    select: { id: true, startsAt: true, status: true, service: { select: { name: true } }, professional: { select: { name: true } }, attendance: { select: { procedure: true } } },
+  });
   const address = [
     [client.street, client.number].filter(Boolean).join(", "),
     client.district,
@@ -73,6 +80,27 @@ export default async function ClientePage(props: PageProps<"/clientes/[id]">) {
             <p className="text-ink-soft">Observações</p>
             <p className="whitespace-pre-line break-words">{client.notes}</p>
           </div>
+        )}
+      </Card>
+      <Card>
+        <h2 className="text-lg font-semibold">Atendimentos</h2>
+        {appointments.length === 0 ? (
+          <p className="mt-2 text-sm text-ink-soft">Nenhum agendamento ainda.</p>
+        ) : (
+          <ul className="mt-3 flex flex-col divide-y divide-line text-sm">
+            {appointments.map((ap) => (
+              <li key={ap.id} className="py-2">
+                <Link href={`/agenda/${ap.id}`} className="font-medium text-brand-700 hover:underline">
+                  {when.format(ap.startsAt)} · {ap.service.name}
+                </Link>
+                <span className="text-ink-soft">
+                  {" "}
+                  com {ap.professional.name} · {STATUS_LABELS[ap.status as Status]}
+                </span>
+                {sensitive && ap.attendance && <p className="mt-0.5 truncate text-ink-soft">{ap.attendance.procedure}</p>}
+              </li>
+            ))}
+          </ul>
         )}
       </Card>
       {sensitive && (

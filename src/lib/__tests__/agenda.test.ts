@@ -106,3 +106,33 @@ describe("status", () => {
     expect(actionLabel("ARRIVED", "IN_PROGRESS")).toBe("Iniciar atendimento");
   });
 });
+
+import { candidates, parseProducts, periodOf } from "../agenda/waitlist";
+
+describe("lista de espera", () => {
+  const e = (id: string, patch: Partial<Parameters<typeof candidates>[0][number]> = {}) => ({
+    id,
+    serviceId: "s1",
+    professionalId: null,
+    fromDate: "2026-12-01",
+    toDate: "2026-12-10",
+    period: "ANY",
+    createdAt: new Date(`2026-11-0${id.length}T10:00:00Z`),
+    ...patch,
+  });
+  it("turno pela hora", () => {
+    expect([periodOf("09:00"), periodOf("12:00"), periodOf("18:30")]).toEqual(["MORNING", "AFTERNOON", "EVENING"]);
+  });
+  it("filtra por dia, turno e profissional, em ordem de chegada", () => {
+    const list = [e("bb"), e("a"), e("ccc", { period: "AFTERNOON" }), e("dddd", { professionalId: "p2" }), e("eeeee", { toDate: "2026-12-05" })];
+    expect(candidates(list, { date: "2026-12-07", time: "09:00", professionalId: "p1" }).map((x) => x.id)).toEqual(["a", "bb"]);
+    expect(candidates(list, { date: "2026-12-07", time: "14:00", professionalId: "p2" }).map((x) => x.id)).toEqual(["a", "bb", "ccc", "dddd"]);
+  });
+  it("produtos usados, um por linha", () => {
+    expect(parseProducts("Ácido hialurônico - 1 ml\nLuvas x 2\n\nMáscara calmante")).toEqual([
+      { name: "Ácido hialurônico", quantity: "1 ml" },
+      { name: "Luvas", quantity: "2" },
+      { name: "Máscara calmante", quantity: "" },
+    ]);
+  });
+});

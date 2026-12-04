@@ -28,7 +28,7 @@ export default async function NovoAgendamentoPage(props: PageProps<"/agenda/novo
   const q = str("q").slice(0, 80);
 
   const keep = (patch: Record<string, string>) => {
-    const p = new URLSearchParams({ data: date, servico: serviceId, profissional: professionalId, cliente: str("cliente"), ...patch });
+    const p = new URLSearchParams({ data: date, servico: serviceId, profissional: professionalId, cliente: str("cliente"), espera: str("espera"), ...patch });
     for (const [k, v] of [...p]) if (!v) p.delete(k);
     return p.toString();
   };
@@ -122,6 +122,7 @@ export default async function NovoAgendamentoPage(props: PageProps<"/agenda/novo
         <h2 className="text-lg font-semibold">2. Serviço, profissional e dia</h2>
         <form className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_180px_auto] sm:items-end">
           {client && <input type="hidden" name="cliente" value={client.id} />}
+          {str("espera") && <input type="hidden" name="espera" value={str("espera")} />}
           <Field label="Serviço" name="servico">
             <Select name="servico" defaultValue={serviceId}>
               <option value="">Escolha o serviço</option>
@@ -159,7 +160,7 @@ export default async function NovoAgendamentoPage(props: PageProps<"/agenda/novo
             {service.prepMin ? ` + ${service.prepMin} min de preparo da sala` : ""}
           </p>
           {pros.length ? (
-            <BookingForm clientId={client?.id ?? null} serviceId={service.id} date={date} slots={slots} professionals={pros} />
+            <BookingForm clientId={client?.id ?? null} serviceId={service.id} date={date} slots={slots} professionals={pros} waitlistId={str("espera")} />
           ) : (
             <p className="text-sm text-danger">
               Nenhum profissional faz este serviço. Escolha quem faz em Setup &gt; Serviços e pacotes.

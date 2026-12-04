@@ -33,7 +33,20 @@ export const STANDARD_TEMPLATES: TemplateDef[] = [
     body: "Olá, {{1}}! Recebemos {{2}} referente a {{3}} em {{4}}. Obrigado pela preferência!",
     example: ["Ana", "R$ 150,00", "limpeza de pele", "02/12/2026"],
   },
+  {
+    name: "horario_disponivel",
+    label: "Horário vago para a lista de espera",
+    category: "UTILITY",
+    body: "Olá, {{1}}! Abriu um horário de {{2}} na {{3}}: {{4}}. Quer reservar? É só responder esta mensagem.",
+    example: ["Ana", "limpeza de pele", "Clínica Bella Pele", "terça, 02/12 às 14h"],
+  },
 ];
+
+/** Texto final de um modelo com os valores no lugar de {{1}}, {{2}}... */
+export function renderTemplate(name: string, params: string[]) {
+  const t = STANDARD_TEMPLATES.find((x) => x.name === name);
+  return t ? t.body.replace(/\{\{(\d+)\}\}/g, (_, i) => params[Number(i) - 1] ?? "") : "";
+}
 
 /** Corpo da chamada de criação de modelo na API da Meta. */
 export function templatePayload(t: TemplateDef, language = "pt_BR") {
