@@ -118,7 +118,10 @@ function rowsFrom(v: Record<string, string> | undefined, accepted: Method[], tot
 }
 
 export type ReceiveProps = {
-  appointment: { id: string; label: string; gross: number; clientName: string } | null;
+  appointment: { id: string; label: string; gross: number; clientName: string; amountLabel: string } | null;
+  kind: "SALE" | "DEPOSIT";
+  pkg: { id: string; name: string; gross: number; detail: string } | null;
+  pixCharge: boolean;
   clients: { id: string; name: string }[];
   accepted: Method[];
   maxInstallments: number;
@@ -130,24 +133,32 @@ export function ReceiveForm(props: ReceiveProps) {
   return (
     <form action={action} className="flex flex-col gap-5">
       {state?.message && <Alert>{state.message}</Alert>}
+      <input type="hidden" name="kind" value={props.kind} />
       <ReceiveFields key={round} {...props} state={state} />
-      <div className="flex justify-end">
-        <Button type="submit" disabled={pending} className="w-full sm:w-auto">
+      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        {props.pixCharge && (
+          <Button type="submit" name="mode" value="pixcharge" variant="secondary" disabled={pending}>
+            Gerar QR Code Pix (baixa automática)
+          </Button>
+        )}
+        <Button type="submit" disabled={pending}>
           Confirmar recebimento
         </Button>
       </div>
+      {props.pixCharge && <p className="text-xs text-ink-soft sm:text-right">Para o QR Code, as formas de pagamento abaixo são ignoradas: o total inteiro vai no Pix.</p>}
     </form>
   );
 }
 
-function ReceiveFields({ appointment, clients, accepted, maxInstallments, state }: ReceiveProps & { state: FormState }) {
+function ReceiveFields({ appointment, pkg, clients, accepted, maxInstallments, state }: ReceiveProps & { state: FormState }) {
   const v = state?.values;
   const [grossRaw, setGrossRaw] = useState(v?.gross ?? "");
   const [discountRaw, setDiscountRaw] = useState(v?.discount ?? "");
-  const gross = appointment ? appointment.gross : cents(parseMoney(grossRaw) ?? 0);
+  const fixed = appointment?.gross ?? pkg?.gross ?? null;
+  const gross = fixed ?? cents(parseMoney(grossRaw) ?? 0);
   const discount = parseDiscount(discountRaw, gross);
   const total = gross - ("cents" in discount ? discount.cents : 0);
-  const [rows, setRows] = useState<Row[]>(() => rowsFrom(v, accepted, appointment ? appointment.gross : 0));
+  const [rows, setRows] = useState<Row[]>(() => rowsFrom(v, accepted, fixed ?? 0));
   const set = (i: number, patch: Partial<Row>) => setRows((r) => r.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   const paid = rows.reduce((s, r) => s + cents(parseMoney(r.amount) ?? 0), 0);
   const left = total - paid;
@@ -160,7 +171,28 @@ function ReceiveFields({ appointment, clients, accepted, maxInstallments, state 
           <input type="hidden" name="appointmentId" value={appointment.id} />
           <p className="font-medium">{appointment.clientName}</p>
           <p className="text-ink-soft">{appointment.label}</p>
-          <p className="mt-1">Valor do atendimento: {money(appointment.gross)}</p>
+          <p className="mt-1">
+            {appointment.amountLabel}: {money(appointment.gross)}
+          </p>
+        </div>
+      ) : pkg ? (
+        <div className="flex flex-col gap-3">
+          <input type="hidden" name="packageId" value={pkg.id} />
+          <div className="rounded-lg border border-line bg-subtle px-4 py-3 text-sm">
+            <p className="font-medium">Pacote {pkg.name}</p>
+            <p className="text-ink-soft">{pkg.detail}</p>
+            <p className="mt-1">Valor: {money(pkg.gross)}</p>
+          </div>
+          <Field label="Cliente" name="clientId" error={state?.errors?.clientId}>
+            <Select name="clientId" defaultValue={v?.clientId ?? (clients.length === 1 ? clients[0].id : "")}>
+              <option value="">Escolha…</option>
+              {clients.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
@@ -271,12 +303,13 @@ function ReceiveFields({ appointment, clients, accepted, maxInstallments, state 
   );
 }
 
-export function QuickClientCashForm() {
+export function QuickClientCashForm({ pacote }: { pacote: string }) {
   const [state, action, pending] = useActionState(quickClientCash, undefined);
   const round = useRound(state);
   const v = state?.values;
   return (
     <form key={round} action={action} className="flex flex-col gap-3">
+      <input type="hidden" name="pacote" value={pacote} />
       {state?.message && <Alert>{state.message}</Alert>}
       <div className="grid gap-3 sm:grid-cols-3">
         <Field label="Nome completo" name="name" error={state?.errors?.name}>

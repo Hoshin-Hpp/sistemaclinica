@@ -1,7 +1,7 @@
 // Regras do caixa (RF-PAG-01 e RF-PAG-02): formas de pagamento, troco e fechamento.
 // Contas em centavos, para não somar errado com números quebrados. Sem dependências de servidor.
 import { parseMoney } from "./br";
-import { METHODS, type Method } from "./payment-validation";
+import { depositFor, METHODS, type Method } from "./payment-validation";
 
 export const cents = (v: number | { toString(): string }) => Math.round(Number(v.toString()) * 100);
 export const reais = (c: number) => c / 100;
@@ -93,4 +93,24 @@ export function parseDiscount(raw: string, grossCents: number): { cents: number 
   const v = parseMoney(t);
   if (v === null || cents(v) > grossCents) return { error: "Desconto maior que o valor ou inválido." };
   return { cents: cents(v) };
+}
+
+/** Valor do sinal do agendamento (RF-PAG-04) em centavos, pela mesma regra que o setup mostra (`depositFor`). */
+export function depositCents(mode: string, value: number | null, priceCents: number) {
+  if (priceCents <= 0) return 0;
+  return cents(depositFor(mode, value, priceCents / 100));
+}
+
+/** Sinal devolvível? Cancelado com pelo menos `refundHours` de antecedência. Falta (não compareceu) retém sempre. */
+export function depositRefundable(status: string, startsAt: Date, canceledAt: Date | null, refundHours: number) {
+  if (status !== "CANCELED" || !canceledAt) return false;
+  return startsAt.getTime() - canceledAt.getTime() >= refundHours * 3600_000;
+}
+
+/** Sessões restantes de cada serviço de um pacote: compradas menos as já agendadas (agendamentos cancelados devolvem a sessão). */
+export function packageBalance(items: { serviceId: string; sessions: number }[], appointments: { serviceId: string; status: string }[]) {
+  return items.map((i) => {
+    const used = appointments.filter((a) => a.serviceId === i.serviceId && a.status !== "CANCELED").length;
+    return { serviceId: i.serviceId, sessions: i.sessions, used, left: Math.max(0, i.sessions - used) };
+  });
 }

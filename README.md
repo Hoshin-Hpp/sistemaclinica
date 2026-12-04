@@ -63,6 +63,17 @@ A proposta completa (escopo, requisitos e roadmap) fica com o responsável pelo 
   - Recibo numerado em PDF e envio pelo WhatsApp com o modelo `recibo_atendimento` (sem WhatsApp conectado,
     abre o WhatsApp do aparelho com o texto pronto). Cancelar pede motivo e só vale enquanto o caixa está aberto.
     O recibo não substitui nota fiscal.
+  - Pix com baixa automática pelo Asaas ou Mercado Pago: no recebimento, "Gerar QR Code Pix" mostra QR Code e Pix
+    copia e cola (com envio pelo WhatsApp do aparelho). A tela consulta o provedor a cada 5 segundos e abre o recibo
+    quando o Pix cai; o aviso do provedor (`/api/pagamentos/webhook/asaas` ou `/mercadopago`, endereço mostrado em
+    Setup > Pagamentos) dá baixa mesmo com a tela fechada. O aviso nunca é confiado: a cobrança é sempre consultada
+    no provedor antes da baixa. O Asaas exige CPF do cliente; o Mercado Pago, um e-mail (do cliente ou da clínica).
+  - Sinal (regra do setup): na tela do agendamento, "Gerar Pix do sinal" ou "Receber sinal no caixa". Sinal pago
+    confirma o agendamento solicitado e é descontado ao receber o atendimento. Cancelado com a antecedência mínima,
+    o sinal pode ser devolvido (pelo provedor ou registrando a devolução feita à mão); com menos tempo ou falta, fica retido.
+  - Pacotes: vendidos pela página do cliente (vai ao caixa). O cliente vê o saldo por serviço e a validade. No novo
+    agendamento, a sessão pode sair do pacote (sem custo, conferindo saldo e validade) e repetir toda semana ou a cada
+    2, 3 ou 4 semanas, até 12 sessões; datas sem horário livre são puladas e listadas.
 - Clientes (`/clientes`): busca por nome, CPF, telefone, e-mail e texto das fichas, e página do cliente com as
   fichas. Fichas e a busca no texto delas só aparecem para perfis com acesso a dados sensíveis; cada download vai
   para a auditoria. Cadastro e edição manual de clientes chegam com o módulo de clientes.

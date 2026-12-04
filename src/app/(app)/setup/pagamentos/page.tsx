@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { appOrigin } from "@/lib/invites";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import QRCode from "qrcode";
@@ -108,6 +109,14 @@ export default async function PagamentosPage(props: PageProps<"/setup/pagamentos
               </dd>
             </div>
           </dl>
+          {settings.provider !== "NONE" && settings.providerStatus === "CONNECTED" && (
+            <div className="mt-4 border-t border-line pt-4">
+              <p className="mb-2 text-sm text-ink-soft">
+                Para a baixa automática do Pix chegar na hora, cadastre este endereço de aviso (webhook) no {settings.provider === "ASAAS" ? "Asaas, em Integrações > Webhooks, evento de cobranças" : "Mercado Pago, em Suas integrações > Webhooks, evento Pagamentos"}. Sem ele, a baixa acontece quando a tela da cobrança consulta o provedor.
+              </p>
+              <CopyField label="Endereço de aviso" value={`${await appOrigin()}/api/pagamentos/webhook/${settings.provider === "ASAAS" ? "asaas" : "mercadopago"}`} />
+            </div>
+          )}
         </Card>
       )}
 

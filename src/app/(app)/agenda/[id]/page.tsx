@@ -13,6 +13,9 @@ import { renderTemplate } from "@/lib/whatsapp/templates";
 import { waLink } from "@/lib/whatsapp/notify";
 import { whenText } from "@/lib/agenda/server";
 import { changeStatus } from "../actions";
+import { chargeDeposit, refundDeposit } from "../../caixa/actions";
+import { cents, depositCents, depositRefundable } from "@/lib/cash";
+import { providerAuth, syncPixCharge } from "@/lib/payments/settle";
 import { AttendanceForm } from "./attendance-form";
 
 export const metadata: Metadata = { title: "Agendamento" };
@@ -26,6 +29,8 @@ export default async function AgendamentoPage(props: PageProps<"/agenda/[id]">) 
   const access = await agendaAccess(me);
   if (!access) redirect("/painel?sem-permissao=1");
   const [{ id }, params] = await Promise.all([props.params, props.searchParams]);
+  // Pix do sinal pendente: confere no provedor antes de mostrar (caso o aviso de pagamento não tenha chegado).
+  for (const c of await db.pixCharge.findMany({ where: { appointmentId: id, clinicId: me.clinic.id, status: "PENDING" }, select: { id: true } })) await syncPixCharge(c.id).catch(() => null);
   const a = await db.appointment.findFirst({
     where: { id, clinicId: me.clinic.id, ...(access.scope === "own" ? { professionalId: access.professionalId ?? "none" } : {}) },
     include: {
@@ -35,7 +40,9 @@ export default async function AgendamentoPage(props: PageProps<"/agenda/[id]">) 
       service: { select: { name: true } },
       events: { orderBy: { createdAt: "asc" } },
       attendance: true,
-      payments: { where: { canceledAt: null }, select: { id: true, number: true } },
+      payments: { where: { canceledAt: null }, select: { id: true, number: true, kind: true, total: true, createdAt: true, refundedAt: true, refundNote: true, pixCharge: { select: { id: true } } } },
+      pixCharges: { where: { status: "PENDING" }, select: { id: true, purpose: true } },
+      clientPackage: { select: { id: true, name: true } },
     },
   });
   if (!a) notFound();
@@ -51,7 +58,15 @@ export default async function AgendamentoPage(props: PageProps<"/agenda/[id]">) 
       : null;
   const espera = typeof params.espera === "string" ? Number(params.espera) : 0;
   const cashier = can(me.role, "cash:operate");
-  const paid = a.payments[0] ?? null;
+  const paid = a.payments.find((p) => p.kind === "SALE") ?? null;
+  const deposit = a.payments.find((p) => p.kind === "DEPOSIT") ?? null;
+  const depositCharge = a.pixCharges.find((c) => c.purpose === "DEPOSIT") ?? null;
+  const paySettings = cashier ? await db.paymentSettings.findUnique({ where: { clinicId: me.clinic.id }, select: { depositMode: true, depositValue: true, depositRefundHours: true } }) : null;
+  const depositAmount = paySettings && !a.clientPackageId ? depositCents(paySettings.depositMode, paySettings.depositValue == null ? null : Number(paySettings.depositValue), cents(a.price)) : 0;
+  const canceledAt = [...a.events].reverse().find((e) => e.kind === "STATUS" && e.status === "CANCELED")?.createdAt ?? null;
+  const refundable = deposit && !deposit.refundedAt && depositRefundable(status, a.startsAt, canceledAt, paySettings?.depositRefundHours ?? 24);
+  const hasProvider = cashier ? !!(await providerAuth(me.clinic.id)) : false;
+  const erro = typeof params.erro === "string" ? params.erro : null;
   const products = (a.attendance?.products ?? []) as { name: string; quantity: string }[];
 
   return (
@@ -68,6 +83,8 @@ export default async function AgendamentoPage(props: PageProps<"/agenda/[id]">) 
       {params.novo && (
         <p role="status" className="rounded-lg border border-ok/30 bg-ok/10 px-4 py-3 text-sm text-ok">
           Agendamento criado.
+          {typeof params.serie === "string" && ` ${params.serie.split("-")[0]} de ${params.serie.split("-")[1]} sessões da série agendadas.`}
+          {typeof params.falhas === "string" && ` Não deu para agendar: ${params.falhas}.`}
         </p>
       )}
       {params.remarcado && (
@@ -96,6 +113,16 @@ export default async function AgendamentoPage(props: PageProps<"/agenda/[id]">) 
           </Link>
         </p>
       )}
+      {erro && (
+        <p role="alert" className="rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
+          {erro}
+        </p>
+      )}
+      {params.sinal === "devolvido" && (
+        <p role="status" className="rounded-lg border border-ok/30 bg-ok/10 px-4 py-3 text-sm text-ok">
+          Devolução do sinal registrada.
+        </p>
+      )}
       {typeof params.status === "string" && (
         <p role="status" className="rounded-lg border border-ok/30 bg-ok/10 px-4 py-3 text-sm text-ok">
           Status alterado para {params.status}.
@@ -112,7 +139,7 @@ export default async function AgendamentoPage(props: PageProps<"/agenda/[id]">) 
             ["Serviço", a.service.name],
             ["Profissional", a.professional.name],
             ["Sala", a.room.name],
-            ["Valor", formatMoney(a.price)],
+            ["Valor", a.clientPackage ? `Sessão do pacote ${a.clientPackage.name}` : formatMoney(a.price)],
             ["Telefone", a.client.phone ? formatPhone(a.client.phone) : "—"],
             ["Origem", SOURCES[a.source] ?? a.source],
           ].map(([k, v]) => (
@@ -132,7 +159,7 @@ export default async function AgendamentoPage(props: PageProps<"/agenda/[id]">) 
               Pago · recibo nº {String(paid.number).padStart(6, "0")}
             </Link>
           )}
-          {cashier && !paid && (status === "ARRIVED" || status === "IN_PROGRESS" || status === "DONE") && (
+          {cashier && !paid && !a.clientPackageId && (status === "ARRIVED" || status === "IN_PROGRESS" || status === "DONE") && (
             <Link href={`/caixa/receber?agendamento=${a.id}`} className="inline-flex min-h-11 items-center text-sm font-medium text-brand-700 hover:underline">
               Receber pagamento
             </Link>
@@ -144,6 +171,82 @@ export default async function AgendamentoPage(props: PageProps<"/agenda/[id]">) 
           )}
         </div>
       </Card>
+
+
+      {cashier && (deposit || depositAmount > 0) && (
+        <Card>
+          <h2 className="text-lg font-semibold">Sinal</h2>
+          {deposit ? (
+            <div className="mt-2 flex flex-col gap-3 text-sm">
+              <p>
+                Sinal de {formatMoney(deposit.total)} pago em {stamp.format(deposit.createdAt)}
+                {deposit.pixCharge ? " por Pix (baixa automática)" : ""} ·{" "}
+                <Link href={`/caixa/recibo/${deposit.id}`} className="font-medium text-brand-700 hover:underline">
+                  recibo nº {String(deposit.number).padStart(6, "0")}
+                </Link>
+              </p>
+              {deposit.refundedAt ? (
+                <p className="text-ink-soft">
+                  Devolvido em {stamp.format(deposit.refundedAt)}
+                  {deposit.refundNote ? ` (${deposit.refundNote})` : ""}.
+                </p>
+              ) : refundable ? (
+                <form action={refundDeposit} className="flex flex-col gap-2 border-t border-line pt-3 sm:flex-row sm:items-center">
+                  <input type="hidden" name="id" value={deposit.id} />
+                  {deposit.pixCharge ? (
+                    <p className="text-ink-soft sm:flex-1">Cancelado com antecedência: o sinal volta para o cliente pelo provedor.</p>
+                  ) : (
+                    <>
+                      <label htmlFor="note" className="sr-only">
+                        Como o sinal foi devolvido
+                      </label>
+                      <Input name="note" placeholder="Como devolveu (ex.: Pix para a cliente)" maxLength={200} className="sm:flex-1" />
+                    </>
+                  )}
+                  <Button type="submit" variant="secondary">
+                    Devolver sinal
+                  </Button>
+                </form>
+              ) : status === "NO_SHOW" ? (
+                <p className="text-ink-soft">Sinal retido: o cliente não compareceu.</p>
+              ) : status === "CANCELED" ? (
+                <p className="text-ink-soft">Sinal retido: cancelado com menos de {paySettings?.depositRefundHours ?? 24} h de antecedência.</p>
+              ) : (
+                <p className="text-ink-soft">Será descontado do valor na hora de receber o atendimento.</p>
+              )}
+            </div>
+          ) : status === "REQUESTED" || status === "CONFIRMED" ? (
+            <div className="mt-2 flex flex-col gap-3 text-sm">
+              <p>
+                A clínica cobra sinal de {formatMoney(depositAmount / 100)}.{status === "REQUESTED" ? " Quando o sinal for pago, o agendamento é confirmado." : ""}
+              </p>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                {depositCharge ? (
+                  <Link href={`/caixa/pix/${depositCharge.id}`} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-brand-600 px-4 text-sm font-medium text-white hover:bg-brand-700">
+                    Ver Pix do sinal (esperando pagamento)
+                  </Link>
+                ) : (
+                  hasProvider && (
+                    <form action={chargeDeposit}>
+                      <input type="hidden" name="id" value={a.id} />
+                      <Button type="submit" className="w-full">
+                        Gerar Pix do sinal
+                      </Button>
+                    </form>
+                  )
+                )}
+                {!depositCharge && (
+                  <Link href={`/caixa/receber?agendamento=${a.id}&sinal=1`} className="inline-flex min-h-11 items-center justify-center rounded-lg border border-line px-4 text-sm font-medium hover:bg-subtle">
+                    Receber sinal no caixa
+                  </Link>
+                )}
+              </div>
+            </div>
+          ) : (
+            <p className="mt-2 text-sm text-ink-soft">Sinal não pago.</p>
+          )}
+        </Card>
+      )}
 
       {next.length > 0 && (
         <Card>

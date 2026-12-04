@@ -5,7 +5,8 @@ import { Card } from "@/components/ui";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/dal";
 import { can } from "@/lib/permissions";
-import { formatCep, formatCpf, formatPhone } from "@/lib/br";
+import { formatCep, formatCpf, formatMoney, formatPhone } from "@/lib/br";
+import { packageBalance } from "@/lib/cash";
 import { STATUS_LABELS, type Status } from "@/lib/agenda/status";
 
 export const metadata: Metadata = { title: "Cliente" };
@@ -31,6 +32,25 @@ export default async function ClientePage(props: PageProps<"/clientes/[id]">) {
     take: 30,
     select: { id: true, startsAt: true, status: true, service: { select: { name: true } }, professional: { select: { name: true } }, attendance: { select: { procedure: true } } },
   });
+  const cashier = can(me.role, "cash:operate");
+  const [clientPackages, forSale] = await Promise.all([
+    db.clientPackage.findMany({
+      where: { clinicId: me.clinic.id, clientId: client.id },
+      orderBy: { purchasedAt: "desc" },
+      select: {
+        id: true,
+        name: true,
+        purchasedAt: true,
+        expiresAt: true,
+        canceledAt: true,
+        paymentId: true,
+        items: { select: { serviceId: true, sessions: true, service: { select: { name: true } } } },
+        appointments: { select: { serviceId: true, status: true } },
+      },
+    }),
+    cashier ? db.package.findMany({ where: { clinicId: me.clinic.id, active: true }, orderBy: { name: "asc" }, select: { id: true, name: true, price: true } }) : [],
+  ]);
+  const now = new Date();
   const address = [
     [client.street, client.number].filter(Boolean).join(", "),
     client.district,
@@ -101,6 +121,64 @@ export default async function ClientePage(props: PageProps<"/clientes/[id]">) {
               </li>
             ))}
           </ul>
+        )}
+      </Card>
+      <Card>
+        <h2 className="text-lg font-semibold">Pacotes</h2>
+        {clientPackages.length === 0 ? (
+          <p className="mt-2 text-sm text-ink-soft">Nenhum pacote comprado.</p>
+        ) : (
+          <ul className="mt-3 flex flex-col gap-3 text-sm">
+            {clientPackages.map((cp) => {
+              const balance = packageBalance(cp.items, cp.appointments);
+              const expired = cp.expiresAt < now;
+              return (
+                <li key={cp.id} className="rounded-lg border border-line px-4 py-3">
+                  <div className="flex flex-col gap-1 sm:flex-row sm:justify-between">
+                    <p className="font-medium">{cp.name}</p>
+                    <p className={expired || cp.canceledAt ? "text-danger" : "text-ink-soft"}>
+                      {cp.canceledAt ? "Cancelado" : expired ? `Venceu em ${when.format(cp.expiresAt)}` : `Vale até ${when.format(cp.expiresAt)}`} · comprado em {when.format(cp.purchasedAt)}
+                      {cashier && cp.paymentId && (
+                        <>
+                          {" · "}
+                          <Link href={`/caixa/recibo/${cp.paymentId}`} className="text-brand-700 hover:underline">
+                            recibo
+                          </Link>
+                        </>
+                      )}
+                    </p>
+                  </div>
+                  <ul className="mt-2 flex flex-col gap-1">
+                    {balance.map((b) => (
+                      <li key={b.serviceId} data-testid="saldo-pacote">
+                        {cp.items.find((i) => i.serviceId === b.serviceId)?.service.name}: {b.used} de {b.sessions} usadas, <span className="font-medium">restam {b.left}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {cashier && forSale.length > 0 && (
+          <form action="/caixa/receber" className="mt-4 flex flex-col gap-2 border-t border-line pt-4 sm:flex-row sm:items-end">
+            <input type="hidden" name="cliente" value={client.id} />
+            <div className="flex-1">
+              <label htmlFor="pacote" className="text-sm font-medium">
+                Vender pacote
+              </label>
+              <select id="pacote" name="pacote" className="mt-1.5 min-h-11 w-full rounded-lg border border-line bg-surface px-3 text-base sm:text-sm">
+                {forSale.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} · {formatMoney(p.price)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <button type="submit" className="inline-flex min-h-11 items-center justify-center rounded-lg bg-brand-600 px-4 text-sm font-medium text-white hover:bg-brand-700">
+              Ir para o caixa
+            </button>
+          </form>
         )}
       </Card>
       {sensitive && (
