@@ -83,3 +83,17 @@ export function formatDuration(min: number) {
   if (!h) return `${m} min`;
   return m ? `${h}h${String(m).padStart(2, "0")}` : `${h}h`;
 }
+
+/** "11987654321" → "(11) 98765-4321"; "1133334444" → "(11) 3333-4444" */
+export function formatPhone(value: string) {
+  const d = onlyDigits(value);
+  if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+  if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  return value;
+}
+
+/** CPF com o meio escondido, para listas: "***.982.247-**" */
+export function maskCpf(value: string) {
+  const d = onlyDigits(value);
+  return d.length === 11 ? `***.${d.slice(3, 6)}.${d.slice(6, 9)}-**` : value;
+}
