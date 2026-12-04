@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "../db";
 import { decryptSecret } from "../crypto";
-import { GraphError, sendTemplate, sendText } from "./graph";
+import { GraphError, sendInteractive, sendTemplate, sendText, type Interactive } from "./graph";
 import { renderTemplate } from "./templates";
 
 export type NotifyResult =
@@ -72,6 +72,20 @@ export async function replyText(clinicId: string, contact: string, text: string,
   if (id) {
     await db.whatsAppMessage.create({
       data: { clinicId, direction: "OUT", waMessageId: id, contact, type: "text", body: text, status: "sent", sentAt: new Date(), userId: opts.userId ?? null, appointmentId: opts.appointmentId ?? null },
+    });
+  }
+}
+
+/** Botões ou lista ao cliente (robô), dentro da janela de 24 h; guarda o texto e as opções na conversa. */
+export async function replyInteractive(clinicId: string, contact: string, interactive: Interactive) {
+  const acc = await db.whatsAppAccount.findUnique({ where: { clinicId }, select: { status: true, phoneNumberId: true, accessTokenEnc: true } });
+  if (acc?.status !== "CONNECTED") throw new GraphError("WhatsApp da clínica não conectado.", 0);
+  const res = await sendInteractive(decryptSecret(acc.accessTokenEnc), acc.phoneNumberId, contact, interactive);
+  const id = res.messages?.[0]?.id;
+  const options = interactive.type === "button" ? interactive.action.buttons.map((b) => b.reply.title) : interactive.action.sections.flatMap((s) => s.rows.map((r) => r.title));
+  if (id) {
+    await db.whatsAppMessage.create({
+      data: { clinicId, direction: "OUT", waMessageId: id, contact, type: "interactive", body: `${interactive.body.text}\n[${options.join(" · ")}]`, status: "sent", sentAt: new Date() },
     });
   }
 }

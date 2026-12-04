@@ -25,7 +25,37 @@ export async function sendReply(_state: FormState, formData: FormData): Promise<
     if (e instanceof GraphError) return { message: e.message, values: { text } };
     throw e;
   }
+  // A recepção assumiu: o robô fica quieto nesta conversa por 12 h.
+  await db.whatsAppConversation.upsert({
+    where: { clinicId_contact: { clinicId: me.clinic.id, contact } },
+    update: { step: "HANDOFF", handoffAt: new Date() },
+    create: { clinicId: me.clinic.id, contact, step: "HANDOFF", handoffAt: new Date() },
+  });
   await audit({ clinicId: me.clinic.id, userId: me.user.id, action: "reply", entity: "WhatsAppMessage", entityId: contact });
   revalidatePath(`/conversas/${contact}`);
   return { ok: true };
+}
+
+async function desk() {
+  const me = await getCurrentMember();
+  if (!me || !can(me.role, "agenda:all")) throw new Error("Sem permissão.");
+  return me;
+}
+
+/** Liga ou desliga o robô de agendamento (gestão). */
+export async function toggleBot(formData: FormData) {
+  const me = await getCurrentMember();
+  if (!me || !can(me.role, "setup:manage")) throw new Error("Sem permissão.");
+  const on = formData.get("on") === "1";
+  await db.whatsAppAccount.updateMany({ where: { clinicId: me.clinic.id }, data: { botEnabled: on } });
+  await audit({ clinicId: me.clinic.id, userId: me.user.id, action: on ? "bot-on" : "bot-off", entity: "WhatsAppAccount", entityId: me.clinic.id });
+  revalidatePath("/conversas");
+}
+
+/** Devolve a conversa ao robô antes das 12 h. */
+export async function releaseToBot(formData: FormData) {
+  const me = await desk();
+  const contact = String(formData.get("contact") ?? "").replace(/\D/g, "");
+  await db.whatsAppConversation.updateMany({ where: { clinicId: me.clinic.id, contact }, data: { step: "MENU", handoffAt: null } });
+  revalidatePath(`/conversas/${contact}`);
 }

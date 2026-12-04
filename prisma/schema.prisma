@@ -46,32 +46,33 @@ model Clinic {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  units             Unit[]
-  memberships       Membership[]
-  auditLogs         AuditLog[]
-  rooms             Room[]
-  equipment         Equipment[]
-  professionals     Professional[]
-  invites           Invite[]
-  services          Service[]
-  packages          Package[]
-  faceTemplates     FaceTemplate[]
-  timeEntries       TimeEntry[]
-  commissionRules   CommissionRule[]
-  whatsappAccount   WhatsAppAccount?
-  whatsappTemplates WhatsAppTemplate[]
-  whatsappMessages  WhatsAppMessage[]
-  paymentSettings   PaymentSettings?
-  clients           Client[]
-  clientDocuments   ClientDocument[]
-  importRuns        ImportRun[]
-  appointments      Appointment[]
-  agendaBlocks      AgendaBlock[]
-  waitlist          WaitlistEntry[]
-  cashSessions      CashSession[]
-  payments          Payment[]
-  pixCharges        PixCharge[]
-  clientPackages    ClientPackage[]
+  units                 Unit[]
+  memberships           Membership[]
+  auditLogs             AuditLog[]
+  rooms                 Room[]
+  equipment             Equipment[]
+  professionals         Professional[]
+  invites               Invite[]
+  services              Service[]
+  packages              Package[]
+  faceTemplates         FaceTemplate[]
+  timeEntries           TimeEntry[]
+  commissionRules       CommissionRule[]
+  whatsappAccount       WhatsAppAccount?
+  whatsappTemplates     WhatsAppTemplate[]
+  whatsappMessages      WhatsAppMessage[]
+  whatsappConversations WhatsAppConversation[]
+  paymentSettings       PaymentSettings?
+  clients               Client[]
+  clientDocuments       ClientDocument[]
+  importRuns            ImportRun[]
+  appointments          Appointment[]
+  agendaBlocks          AgendaBlock[]
+  waitlist              WaitlistEntry[]
+  cashSessions          CashSession[]
+  payments              Payment[]
+  pixCharges            PixCharge[]
+  clientPackages        ClientPackage[]
 }
 
 /// Unidade física de uma clínica (a clínica pode ter uma ou várias).
@@ -520,6 +521,8 @@ model WhatsAppAccount {
   status         String    @default("PENDING")
   lastError      String?
   connectedAt    DateTime?
+  /// Robô de agendamento respondendo os clientes pelo WhatsApp.
+  botEnabled     Boolean   @default(false)
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 }
@@ -570,6 +573,24 @@ model WhatsAppMessage {
 
   @@index([clinicId, sentAt])
   @@index([clinicId, contact])
+}
+
+/// Estado da conversa com o robô de agendamento, por número do cliente.
+model WhatsAppConversation {
+  id        String    @id @default(cuid())
+  clinicId  String
+  clinic    Clinic    @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  contact   String
+  /// Passo do robô: MENU, NAME, SERVICE, DAY, TIME, CONFIRM, DONE ou HANDOFF.
+  step      String    @default("MENU")
+  /// Escolhas feitas até aqui (serviço, dia, horário).
+  data      Json?
+  /// Quando a conversa passou para a recepção: o robô fica quieto por 12 h.
+  handoffAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@unique([clinicId, contact])
 }
 
 /// Configuração de pagamentos da clínica (etapa 8 do setup).
