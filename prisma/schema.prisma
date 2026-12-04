@@ -62,6 +62,7 @@ model Clinic {
   whatsappTemplates     WhatsAppTemplate[]
   whatsappMessages      WhatsAppMessage[]
   whatsappConversations WhatsAppConversation[]
+  attendancePhotos      AttendancePhoto[]
   paymentSettings       PaymentSettings?
   clients               Client[]
   clientDocuments       ClientDocument[]
@@ -659,6 +660,7 @@ model Client {
   payments     Payment[]
   pixCharges   PixCharge[]
   packages     ClientPackage[]
+  photos       AttendancePhoto[]
 
   @@index([clinicId, name])
   @@index([clinicId, cpf])
@@ -754,6 +756,7 @@ model Appointment {
   reminderSentAt  DateTime?
   /// Resposta do cliente ao lembrete: CONFIRMED, RESCHEDULE ou CANCELED.
   reminderReply   String?
+  photos          AttendancePhoto[]
 
   @@index([clinicId, startsAt])
   @@index([professionalId, startsAt])
@@ -993,4 +996,32 @@ model ClientPackageItem {
   sessions        Int
 
   @@id([clientPackageId, serviceId])
+}
+
+/// Foto de antes ou depois de um atendimento (dado sensível). O arquivo fica no armazenamento privado (R2 ou S3).
+model AttendancePhoto {
+  id            String      @id @default(cuid())
+  clinicId      String
+  clinic        Clinic      @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  appointmentId String
+  appointment   Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  clientId      String
+  client        Client      @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  /// BEFORE (antes) ou AFTER (depois).
+  kind          String
+  /// Caminho do arquivo no armazenamento.
+  storageKey    String      @unique
+  contentType   String
+  size          Int
+  caption       String?
+  /// Quando o cliente autorizou as fotos (LGPD), registrado por quem enviou.
+  consentAt     DateTime
+  createdById   String?
+  createdAt     DateTime    @default(now())
+  /// Excluída: some das telas e o arquivo é apagado do armazenamento.
+  deletedAt     DateTime?
+  deletedById   String?
+
+  @@index([clinicId, clientId])
+  @@index([appointmentId])
 }

@@ -87,6 +87,12 @@ A proposta completa (escopo, requisitos e roadmap) fica com o responsável pelo 
     Com sinal no setup, a reserva fica solicitada e o robô manda o Pix copia e cola (com provedor) ou passa para a
     recepção; sem pagamento no prazo de "segura o horário", a rotina `/api/cron/sinais` (a cada 15 min) cancela e
     libera o horário. "Falar com a recepção", ou uma resposta da recepção, deixa o robô quieto por 12 h na conversa.
+- Fotos de antes e depois: na tela do agendamento, a partir da chegada do cliente, quem tem acesso a dados sensíveis
+  envia fotos (até 10 por vez, JPEG, PNG ou WebP, conferidas pelo conteúdo) marcando antes ou depois, com legenda e a
+  confirmação de que o cliente autorizou. O navegador reduz a foto (até 2000 px) antes de enviar. A página do cliente
+  junta as fotos por atendimento; o profissional vê só as dos próprios atendimentos. Os arquivos ficam num bucket
+  privado compatível com S3 (Cloudflare R2 recomendado, ou Amazon S3, variáveis `STORAGE_*` no `.env.example`) e
+  cada foto abre por um link assinado de 5 minutos. Envio e exclusão vão para a auditoria.
 - Clientes (`/clientes`): busca por nome, CPF, telefone, e-mail e texto das fichas, e página do cliente com as
   fichas. Fichas e a busca no texto delas só aparecem para perfis com acesso a dados sensíveis; cada download vai
   para a auditoria. Cadastro e edição manual de clientes chegam com o módulo de clientes.
